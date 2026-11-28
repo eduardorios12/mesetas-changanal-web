@@ -29,21 +29,11 @@ Cada lead es un archivo `leads/<id>.json`. Se ven y se trabajan en `/crm`, y se 
 Después de agregar o cambiar una variable hay que volver a desplegar (Deployments > ⋯ > Redeploy).
 
 ## Google Sheets (copia de cada lead)
-1. Crea una planilla en Google Sheets, por ejemplo "Leads Changanal".
-2. Menú **Extensiones > Apps Script**, borra lo que haya y pega:
-
-```js
-function doPost(e) {
-  var d = JSON.parse(e.postData.contents);
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-  var cols = ['fecha','nombre','telefono','email','uso','plazo','pago','presupuesto','visita','puntaje','temperatura','etapa','utm_source','utm_campaign','utm_content','id'];
-  if (sh.getLastRow() === 0) sh.appendRow(cols);
-  sh.appendRow(cols.map(function (c) { return d[c] || ''; }));
-  return ContentService.createTextOutput('ok');
-}
-```
-3. **Implementar > Nueva implementación > Aplicación web**. Ejecutar como: *yo*. Quién tiene acceso: *cualquier usuario*. Autoriza.
-4. Copia la URL que termina en `/exec` y pégala en Vercel como `GOOGLE_SHEETS_WEBHOOK_URL`.
+Planilla: "Leads Changanal (landing)" en el Drive del proyecto.
+1. En la planilla: **Extensiones > Apps Script**. Borra lo que haya y pega el contenido de `docs/apps-script-sheets.js` (con la clave real en `CLAVE`). Guarda.
+2. **Implementar > Nueva implementación**. Tipo: **Aplicación web**. Ejecutar como: **Yo**. Quién tiene acceso: **Cualquier usuario**. Implementar y autorizar.
+3. Copia la URL de la aplicación web (termina en `/exec`) y pégala en Vercel como `GOOGLE_SHEETS_WEBHOOK_URL`.
+4. `GOOGLE_SHEETS_SECRET` en Vercel debe ser igual a `CLAVE` del script (evita que otros escriban en la planilla).
 
 ## Google Chat (aviso inmediato al equipo)
 1. En Google Chat crea un espacio, por ejemplo "Ventas Changanal".

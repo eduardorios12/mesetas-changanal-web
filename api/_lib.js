@@ -95,6 +95,8 @@ async function toSheets(l) {
     id: l.id, fecha: l.creado, nombre: l.nombre, telefono: l.telefono, email: l.email,
     uso: lbl('uso', l.uso), plazo: lbl('plazo', l.plazo), pago: lbl('pago', l.pago), presupuesto: lbl('presupuesto', l.presupuesto),
     visita: lbl('visita', l.visita), puntaje: l.puntaje, temperatura: l.temperatura, etapa: l.etapa,
+    sueno: lbl('sueno', l.sueno), conoce_tongoy: lbl('conoce_tongoy', l.conoce_tongoy), conoce_changanal: lbl('conoce_changanal', l.conoce_changanal),
+    secret: process.env.GOOGLE_SHEETS_SECRET || '',
     utm_source: l.origen?.utm_source || '', utm_campaign: l.origen?.utm_campaign || '', utm_content: l.origen?.utm_content || '',
   });
   return 'ok';
