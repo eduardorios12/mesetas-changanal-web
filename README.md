@@ -1,0 +1,10 @@
+# Sitio nuevo Mesetas Changanal
+
+- `python3 build.py` genera `dist/` con el diseño visado (Avada: Lato/Open Sans, #ff9966, header #2b2e35).
+- `python3 localize.py` copia las fotos rescatadas a `dist/img/` y reemplaza las rutas `/u/...` del sitio viejo.
+- `LIGHT=1 python3 build.py` genera la versión liviana (header y footer por JS) solo para desplegar a mano por el conector.
+- Textos con clase `.sup` (resaltado amarillo) son propuestos y faltan confirmar.
+
+## Publicación
+Vercel publica la carpeta `dist/` tal cual (sin build). Para cambiar el sitio: editar `build.py`/`assets/`, correr
+`python3 build.py && python3 localize.py` (con `imagenes-rescatadas/` a mano) y hacer commit de `dist/`.
