@@ -1,7 +1,8 @@
 /* Landing Mesetas Changanal: formulario de calificación por pasos, captura UTM, envío a /api/lead y redirección a /gracias. */
 (function () {
   // ---- Medición: pega aquí los IDs cuando los tengas (vacío = desactivado) ----
-  var CFG = { GA4: '', META_PIXEL: '', WA: '56923768485' };
+  // WA: número que recibe los WhatsApp de la landing. PRUEBA: celular de Eduardo; volver a 56923768485 (ventas) al publicar.
+  var CFG = { GA4: '', META_PIXEL: '', WA: '56978786861' };
   window.CHG = CFG;
   if (CFG.GA4) {
     var s = document.createElement('script'); s.async = 1; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + CFG.GA4; document.head.appendChild(s);
@@ -101,14 +102,10 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') lb.classList.remove('on'); });
   }
 
-  // ---- Barra fija en móvil: aparece cuando el formulario sale de la vista ----
-  var mbar = document.getElementById('mbar'), card = document.getElementById('agenda');
-  if (mbar && card && 'IntersectionObserver' in window) {
+  // ---- Barra fija en móvil: aparece al pasar el bloque principal ----
+  var mbar = document.getElementById('mbar'), top = document.querySelector('.hero2');
+  if (mbar && top && 'IntersectionObserver' in window) {
     document.body.classList.add('has-mbar');
-    var hero = document.querySelector('.hero');
-    var vis = { hero: true, card: false };
-    var upd = function () { mbar.classList.toggle('on', !vis.hero && !vis.card); };
-    new IntersectionObserver(function (es) { es.forEach(function (x) { vis[x.target === card ? 'card' : 'hero'] = x.isIntersecting; }); upd(); }).observe(card);
-    new IntersectionObserver(function (es) { es.forEach(function (x) { vis.hero = x.isIntersecting; }); upd(); }, { threshold: .15 }).observe(hero.querySelector('h1'));
+    new IntersectionObserver(function (es) { es.forEach(function (x) { mbar.classList.toggle('on', !x.isIntersecting); }); }, { threshold: 0 }).observe(top.querySelector('.h2-cta'));
   }
 })();

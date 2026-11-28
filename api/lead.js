@@ -13,6 +13,8 @@ export default async function handler(req, res) {
     nombre: clean(d.nombre, 80), telefono, email: clean(d.email, 120).toLowerCase(),
     uso: pick('uso', d.uso), plazo: pick('plazo', d.plazo), pago: pick('pago', d.pago),
     presupuesto: pick('presupuesto', d.presupuesto), visita: pick('visita', d.visita),
+    sueno: pick('sueno', d.sueno), conoce_tongoy: pick('conoce_tongoy', d.conoce_tongoy), escucho_tongoy: pick('escucho_tongoy', d.escucho_tongoy),
+    conoce_playa: pick('conoce_playa', d.conoce_playa), conoce_changanal: pick('conoce_changanal', d.conoce_changanal),
     acepta: !!d.acepta, pagina: clean(d.pagina, 80),
     origen: Object.fromEntries(Object.entries(d.origen || {}).slice(0, 12).map(([k, v]) => [clean(k, 30), clean(v, 300)])),
     ip_pais: req.headers['x-vercel-ip-country'] || '', ip_ciudad: decodeURIComponent(req.headers['x-vercel-ip-city'] || ''),

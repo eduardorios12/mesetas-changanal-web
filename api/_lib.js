@@ -41,8 +41,9 @@ const PTS = {
   presupuesto: { mas_80: 25, '60_80': 22, hasta_60: 10, por_definir: 6 },
   visita: { este_fin_de_semana: 10, proxima_semana: 8, este_mes: 5, videollamada: 3 },
 };
+const BONO = { conoce_changanal: { visitado: 5, redes: 2 }, sueno: { si_siempre: 3 } };
 export function score(l) {
-  const s = Object.keys(PTS).reduce((t, k) => t + (PTS[k][l[k]] || 0), 0);
+  const s = Math.min(100, Object.keys(PTS).reduce((t, k) => t + (PTS[k][l[k]] || 0), 0) + Object.keys(BONO).reduce((t, k) => t + (BONO[k][l[k]] || 0), 0));
   return { puntaje: s, temperatura: s >= 70 ? 'caliente' : s >= 45 ? 'tibio' : 'frio' };
 }
 export const LABEL = {
@@ -51,6 +52,11 @@ export const LABEL = {
   pago: { contado: 'Contado', credito_hipotecario: 'Crédito hipotecario', financiamiento_directo: 'Pie + cuotas', venta_propiedad: 'Venta de otra propiedad', no_se: 'No sabe aún' },
   presupuesto: { hasta_60: 'Hasta $60 M', '60_80': '$60 a $80 M', mas_80: 'Más de $80 M', por_definir: 'Por definir' },
   visita: { este_fin_de_semana: 'Este fin de semana', proxima_semana: 'Próxima semana', este_mes: 'Este mes', videollamada: 'Videollamada' },
+  sueno: { si_siempre: 'Sí, desde siempre', si: 'Sí, alguna vez', no: 'No tanto' },
+  conoce_tongoy: { seguido: 'Sí, va seguido', alguna_vez: 'Ha ido alguna vez', no: 'No lo conoce' },
+  escucho_tongoy: { si: 'Le suena', no: 'Nunca' },
+  conoce_playa: { si: 'Sí', no: 'Todavía no' },
+  conoce_changanal: { visitado: 'Lo visitó', redes: 'Lo vio en redes/web', no: 'No lo conocía' },
 };
 export const lbl = (k, v) => (LABEL[k] && LABEL[k][v]) || v || '';
 
@@ -79,7 +85,7 @@ const withTimeout = (p, ms = 6000) => Promise.race([p, new Promise((_, r) => set
 const post = (url, body, headers = {}) => withTimeout(fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }));
 
 export function resumen(l) {
-  return `${l.nombre} · ${l.telefono} · ${l.email}\nUso: ${lbl('uso', l.uso)} · Plazo: ${lbl('plazo', l.plazo)}\nPago: ${lbl('pago', l.pago)} · Presupuesto: ${lbl('presupuesto', l.presupuesto)}\nVisita: ${lbl('visita', l.visita)} · Puntaje ${l.puntaje} (${l.temperatura})`;
+  return `${l.nombre} · ${l.telefono} · ${l.email}\nUso: ${lbl('uso', l.uso)} · Plazo: ${lbl('plazo', l.plazo)}\nPago: ${lbl('pago', l.pago)} · Presupuesto: ${lbl('presupuesto', l.presupuesto)}\nVisita: ${lbl('visita', l.visita)} · Puntaje ${l.puntaje} (${l.temperatura})\nSueño mar: ${lbl('sueno', l.sueno)} · Tongoy: ${lbl('conoce_tongoy', l.conoce_tongoy)} · Changanal: ${lbl('conoce_changanal', l.conoce_changanal)}`;
 }
 
 // Google Sheets: Apps Script publicado como aplicación web (ver docs/integraciones.md)

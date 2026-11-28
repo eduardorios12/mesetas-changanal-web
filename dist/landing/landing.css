@@ -186,3 +186,75 @@ body.has-mbar{padding-bottom:56px}
 .opts.two{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ===== v2: hero con la foto protagonista y texto en bloque aparte ===== */
+.hero2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);min-height:calc(100vh - var(--hh));background:#fff}
+.h2-txt{padding:64px 64px 56px max(40px,calc((100vw - 1366px)/2 + 40px));display:flex;flex-direction:column;justify-content:center;background:#fff}
+.h2-txt h1{font-size:50px;line-height:1.02;text-transform:uppercase;letter-spacing:.01em;color:var(--c8);margin:0 0 20px}
+.h2-txt h1 em{font-style:normal;color:var(--c5)}
+.h2-txt .lead{font-size:18px;max-width:560px;margin:0 0 24px;color:#4a4d54}
+.h2-txt .price{background:var(--c2);color:var(--c8)}
+.h2-txt .checks li{color:var(--c6)}
+.h2-cta{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:6px 0 0}.h2-cta span{font-size:14px;color:#8d8d8d}
+.h2-img{position:relative;background:#7fb3d5 url('/img/landing/playa-grande-v-1200.webp') center 35%/cover no-repeat;min-height:520px}
+.h2-img .scarce{position:absolute;left:28px;bottom:28px;background:#fff;color:var(--c8);padding:12px 18px;box-shadow:0 10px 30px rgba(0,0,0,.2);font-weight:400}
+.final{background-position:center}.final::before{display:none}
+.final-box{background:rgba(255,255,255,.94);color:var(--c6);max-width:720px;margin:0 auto;padding:46px 40px}
+.final .final-box h2{color:var(--c8)}.final .final-box p{color:#4a4d54}
+@media (max-width:1100px){.h2-txt{padding:48px 36px}.h2-txt h1{font-size:40px}}
+@media (max-width:900px){
+.hero2{grid-template-columns:1fr;min-height:auto}
+.h2-img{order:-1;min-height:58vh;background-position:center 30%;background-image:url('/img/landing/playa-grande-v-800.webp')}
+.h2-img .scarce{left:16px;bottom:16px;padding:9px 14px;font-size:12px}.h2-img .hexes i{width:15px;height:17px}
+.h2-txt{padding:30px 16px 40px}.h2-txt h1{font-size:32px}.h2-txt .lead{font-size:16px}
+.h2-cta .btn{width:100%}.h2-cta{justify-content:center}
+.final-box{padding:30px 20px}
+}
+
+/* ===== v2: formulario conversacional tipo Typeform ===== */
+body.tf-open{overflow:hidden}
+.tf{position:fixed;inset:0;z-index:400;background:#fff;color:var(--c8);display:flex;flex-direction:column}
+.tf[hidden]{display:none}
+.tf-top{display:flex;align-items:center;justify-content:space-between;padding:16px 28px;gap:16px}
+.tf-top img{height:30px;width:auto}
+.tf-x{background:none;border:0;font:300 34px/1 Lato,sans-serif;color:#8d8d8d;cursor:pointer;padding:0 6px}.tf-x:hover{color:var(--c8)}
+.tf-prog{position:absolute;left:0;right:0;top:0;height:4px;background:#f1eee9}.tf-prog i{display:block;height:100%;width:0;background:var(--c5);transition:width .45s ease}
+.tf-body{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);min-height:0}
+.tf-stage{position:relative;overflow:hidden;display:flex;align-items:center}
+.tf-side{background:#7fb3d5 center/cover no-repeat;transition:background-image .6s}
+.tf-slide{width:100%;max-width:720px;margin:0 auto;padding:20px 48px 60px;animation:tfin .5s cubic-bezier(.2,.7,.2,1) both}
+.tf-slide.out{animation:tfout .28s ease both}.tf-slide.back{animation:tfback .5s cubic-bezier(.2,.7,.2,1) both}
+@keyframes tfin{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+@keyframes tfback{from{opacity:0;transform:translateY(-40px)}to{opacity:1;transform:none}}
+@keyframes tfout{to{opacity:0;transform:translateY(-30px)}}
+.tf-n{font:400 14px Lato,sans-serif;color:var(--c5);margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.tf-q{font:300 34px/1.2 Lato,sans-serif;letter-spacing:-.01em;margin:0 0 22px;color:var(--c8);text-transform:none}
+.tf-q em{font-style:normal;color:var(--c5)}
+.tf-sub{font-size:18px;color:#6b6e75;margin:0 0 28px}
+.tf-input{width:100%;border:0;border-bottom:2px solid #d9d6d0;font:300 30px/1.3 Lato,sans-serif;color:var(--c8);padding:6px 0 10px;background:transparent;outline:0;border-radius:0}
+.tf-input:focus{border-bottom-color:var(--c5)}.tf-input::placeholder{color:#c9c6c0}
+.tf-tel{display:flex;align-items:flex-end;gap:12px}.tf-tel span{font:300 30px/1.3 Lato,sans-serif;color:#8d8d8d;padding-bottom:12px}
+.tf-ch{display:grid;gap:10px;max-width:520px}
+.tf-ch button{display:flex;align-items:center;gap:14px;text-align:left;width:100%;background:#fff;border:1px solid #d9d6d0;padding:14px 16px;font:400 18px/1.25 Lato,sans-serif;color:var(--c8);cursor:pointer;transition:.15s}
+.tf-ch button kbd{flex:none;width:28px;height:28px;border:1px solid #d9d6d0;font:400 13px/26px "Open Sans",sans-serif;text-align:center;color:#8d8d8d;background:#fff}
+.tf-ch button:hover{border-color:var(--c5);background:#fff8f3}
+.tf-ch button.sel{border-color:var(--c5);background:#fff1e8;box-shadow:inset 0 0 0 1px var(--c5)}.tf-ch button.sel kbd{background:var(--c5);border-color:var(--c5);color:#fff}
+.tf-ok{display:flex;align-items:center;gap:14px;margin-top:26px}.tf-ok small{color:#8d8d8d;font-size:13px}.tf-ok small b{font-weight:700}
+.tf-err{color:#c0392b;font-size:15px;margin:12px 0 0;min-height:1.2em}
+.tf-nav{position:absolute;right:28px;bottom:22px;display:flex;gap:2px}
+.tf-nav button{width:42px;height:38px;border:0;background:var(--c5);color:#fff;font-size:18px;cursor:pointer}.tf-nav button:hover{background:var(--c4)}.tf-nav button:disabled{opacity:.35;cursor:default}
+.tf-info{border-left:4px solid var(--c5);padding:4px 0 4px 18px;font-size:19px;color:#4a4d54;margin:0 0 24px;max-width:560px}
+.tf-consent{font-size:13px;color:#8d8d8d;margin:14px 0 0;max-width:520px}
+.tf-sending{display:flex;align-items:center;gap:14px;font-size:22px}.tf-sending i{width:26px;height:26px;border:3px solid #f1eee9;border-top-color:var(--c5);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (max-width:900px){
+.tf-top{padding:12px 16px}.tf-top img{height:24px}
+.tf-body{grid-template-columns:1fr;grid-template-rows:120px 1fr}
+.tf-side{order:-1}
+.tf-stage{align-items:flex-start;overflow-y:auto}
+.tf-slide{padding:22px 18px 90px}
+.tf-q{font-size:25px}.tf-sub{font-size:16px;margin-bottom:20px}.tf-input,.tf-tel span{font-size:24px}
+.tf-ch button{font-size:16px;padding:13px 14px}
+.tf-ok small{display:none}.tf-ok .btn{flex:1}
+.tf-nav{right:16px;bottom:14px}
+}
