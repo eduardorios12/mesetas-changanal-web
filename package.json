@@ -1,0 +1,10 @@
+{
+  "name": "mesetas-changanal-web",
+  "private": true,
+  "type": "module",
+  "description": "Sitio estático (dist/) + landing de leads y CRM (api/)",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  }
+}

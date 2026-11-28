@@ -1,0 +1,40 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CRM Changanal</title>
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#2b2e35">
+<link rel="icon" href="/img/general/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&family=Open+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/landing/crm.css">
+</head><body>
+<div id="login" class="login" hidden>
+<form id="lf"><img src="/img/general/logo-white.png" alt="Mesetas Changanal"><h1>CRM de ventas</h1>
+<input type="password" name="password" placeholder="Clave de acceso" autocomplete="current-password" required autofocus>
+<button class="btn">Entrar</button><p class="lerr" id="lerr"></p></form>
+</div>
+
+<div id="app" hidden>
+<header class="bar">
+<img src="/img/general/logo-white.png" alt="Mesetas Changanal" class="blogo">
+<nav id="tabs"><button data-v="panel" class="on">Panel</button><button data-v="pipeline">Pipeline</button><button data-v="contactos">Contactos</button><button data-v="agenda">Agenda</button></nav>
+<div class="bar-r"><button class="btn sm" id="nuevo">+ Lead</button><button class="lnk" id="out">Salir</button></div>
+</header>
+<main>
+<section id="v-panel" class="view on"></section>
+<section id="v-pipeline" class="view"><div class="tools"><input type="search" id="q1" placeholder="Buscar nombre, teléfono o email"><select id="ft1"><option value="">Todas las temperaturas</option><option value="caliente">🔥 Calientes</option><option value="tibio">🌤️ Tibios</option><option value="frio">❄️ Fríos</option></select></div><div class="kanban" id="kanban"></div></section>
+<section id="v-contactos" class="view"><div class="tools"><input type="search" id="q2" placeholder="Buscar nombre, teléfono o email"><select id="ft2"><option value="">Todas las temperaturas</option><option value="caliente">🔥 Calientes</option><option value="tibio">🌤️ Tibios</option><option value="frio">❄️ Fríos</option></select><select id="fe2"></select><select id="fp2"></select><a class="btn sm dark" href="/api/crm?a=csv">Exportar Excel (CSV)</a></div><div class="tablewrap"><table id="tbl"></table></div></section>
+<section id="v-agenda" class="view"></section>
+</main>
+</div>
+
+<aside id="drawer" class="drawer" aria-hidden="true"><div class="dr-in" id="dr"></div></aside>
+<div id="shade" class="shade"></div>
+<div id="toast" class="toast"></div>
+
+<dialog id="dlgNew"><form method="dialog" id="fNew"><h2>Nuevo lead</h2>
+<label>Nombre<input name="nombre" required></label><label>WhatsApp (9 dígitos)<input name="telefono" inputmode="tel" placeholder="9 1234 5678"></label><label>Email<input name="email" type="email"></label>
+<label>Fuente<select name="fuente"><option>Llamada</option><option>WhatsApp directo</option><option>Visita espontánea</option><option>Referido</option><option>Portal inmobiliario</option><option>Instagram</option><option>Otro</option></select></label>
+<label>Responsable<input name="responsable"></label>
+<div class="row"><button value="cancel" class="lnk" formnovalidate>Cancelar</button><button class="btn" value="ok">Crear</button></div></form></dialog>
+<script src="/landing/crm.js"></script>
+</body></html>
