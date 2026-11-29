@@ -1,7 +1,7 @@
 // Base de datos del CRM: un documento JSON en Vercel Blob privado (crm/db.json) con caché por ETag
 // y escritura condicional (ifMatch) para que dos cambios simultáneos no se pisen.
 // En desarrollo, CRM_LOCAL_DB=/ruta/db.json guarda en un archivo local.
-import { put, get, list } from '@vercel/blob';
+import { put, get, head, list } from '@vercel/blob';
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { ETAPAS, ETAPA_N, CANALES, newId, rid, score, clean, normTel, normMail, today } from './_lib.js';
@@ -12,12 +12,16 @@ let cache = null, etag = null;
 
 async function readRaw() {
   if (LOCAL) { try { return { d: JSON.parse(await fs.readFile(LOCAL, 'utf8')), e: 'local' }; } catch { return null; } }
-  let r;
-  try { r = await get(PATH, { access: 'private', useCache: false, ...(etag && cache ? { ifNoneMatch: etag } : {}) }); }
+  // El ETag sale de head() (el canónico, el mismo que compara put ifMatch). El de la respuesta de get()
+  // puede venir alterado por la CDN (comprimido/débil) y hacía fallar siempre la escritura condicional.
+  // Se lee head antes que el contenido: si alguien escribe entremedio, el put falla y se reintenta.
+  let h;
+  try { h = await head(PATH); }
   catch (e) { if (/not.?found/i.test(e.name + e.message)) return null; throw e; }
-  if (!r) return null;
-  if (r.statusCode === 304) return { d: structuredClone(cache), e: etag };
-  const d = await new Response(r.stream).json(); cache = d; etag = r.blob.etag;
+  if (cache && etag === h.etag) return { d: structuredClone(cache), e: etag };
+  const r = await get(PATH, { access: 'private', useCache: false });
+  if (!r || !r.stream) return null;
+  const d = await new Response(r.stream).json(); cache = d; etag = h.etag;
   return { d: structuredClone(d), e: etag };
 }
 async function writeRaw(d, e) {
