@@ -1,0 +1,186 @@
+// ═══════════════════════════════════════════════════════════════════════════════════════════
+//  _proyecto.js · TODO lo propio de este proyecto inmobiliario vive aquí (la "matriz").
+//  Para usar el CRM en otro proyecto (ej. Miradores de Polcura) se cambia ESTE archivo, más
+//  los archivos de marca de la lista en docs/matriz.md (logo, íconos, colores, brochure).
+//  El resto del CRM (api/*.js y dist/landing/crm.js) es igual para cualquier proyecto.
+// ═══════════════════════════════════════════════════════════════════════════════════════════
+
+// ---------- 1. Datos del proyecto ----------
+export const PROYECTO = {
+  nombre: 'Mesetas Changanal',          // nombre completo (correos, PDF, títulos)
+  corto: 'Changanal',                   // nombre corto (avisos, asuntos, ícono)
+  archivo: 'Mesetas-Changanal',         // prefijo para nombres de archivo (sin espacios ni tildes)
+  lugar: 'Playa Grande, Tongoy',
+  url: 'https://mesetas-changanal-web.vercel.app', // dirección del CRM en Vercel (PUBLIC_URL la reemplaza)
+  brochure: '/brochure/mesetas-changanal-brochure.pdf', // PDF general dentro de dist/
+  email: 'ventas@changanal.cl',
+  whatsapp: '+56 9 2376 8485',
+  ejecutivo: 'Mauricio Vega',           // ejecutivo que firma cotizaciones por defecto
+  dueno: 'Eduardo',                     // de quién vienen los consejos del asistente
+  autor: { nombre: 'Eduardo Ríos', lema: 'Sistema de crecimiento inmobiliario', instagram: 'eduardo_rios_pro' },
+  plantillaWhatsApp: 'brochure_changanal', // plantilla aprobada en Meta para enviar el brochure (WHATSAPP_TEMPLATE la reemplaza)
+  sala: 'Sala de ventas Mesetas Changanal, km 6 camino a Puerto Aldea, Tongoy',
+  mapa: 'https://maps.google.com/?q=-30.2994552,-71.5289356',
+};
+
+// ---------- 2. Lo que ve la pantalla del CRM (se manda al navegador al entrar) ----------
+export const PANTALLA = {
+  nombre: PROYECTO.nombre, corto: PROYECTO.corto, dueno: PROYECTO.dueno, sala: PROYECTO.sala, mapa: PROYECTO.mapa,
+  logo: '/img/general/logo-white.png',
+  brochure: PROYECTO.brochure,
+  // Títulos de las preguntas extra del formulario, en la ficha del lead
+  preguntas: { sueno: '¿Soñó vivir frente al mar?', conoce_tongoy: '¿Conoce Tongoy?', conoce_playa: 'Playa Grande', conoce_changanal: '¿Conoce Changanal?' },
+  // Resumen del manual de ventas que ven el dueño y jefatura en «Asistente»
+    manual: [
+      ['Datos de contacto', 'El asistente lee primero el nombre, teléfono y email de cada cliente en Contactos y da la pauta con ellos: "Llama a Eduardo al +56 9 …". Si falta el teléfono propone email, y avisa qué dato falta.'],
+      ['El nombre', 'Cada lead llega con el nombre que escribió en el formulario. El asistente lo saluda siempre por su primer nombre en mensajes, guiones y en la pauta.'],
+      ['Regla de oro', 'Atención rápida y efectiva. Lo primero es lograr un contacto telefónico, el mismo día.'],
+      ['Día 0', 'WhatsApp + llamada: "¿Quieres que te llame? ¿Conoces Changanal? Quedan solo 5, desde $58 millones de pesos". Elevar valor: no son parcelas comunes.'],
+      ['Día 1 y día 4', 'Si no contestó: otra vez WhatsApp (mensaje distinto) + llamada el día 1. Último intento el día 4 y luego seguimiento suave cada 7 días.'],
+      ['Al contestar', 'Brochure por WhatsApp + cotización con el financiamiento que pidió. Un día libre y al siguiente: "gracias por interesarte, estoy gestionando tus preguntas".'],
+      ['Llamada agendada', 'Créala como tarea "Llamar" con fecha y hora. El día antes queda listo el recordatorio por WhatsApp.'],
+      ['Visita', 'Al agendar: confirmar lugar y hora. 3 días antes: recordatorio. 1 día antes: pedir confirmación. El día: "voy saliendo, te llamo en 5 minutos".'],
+      ['Después de la visita', 'Qué sitio le gustó, manejar objeciones y ofrecer la reserva de inmediato (con promoción si hace falta).'],
+      ['Reserva', 'Comprobante de reserva. Dura 1 mes: en ese mes escritura, pie y promesa o escrituración.'],
+      ['Fidelización', 'Pedir un referido: si su amigo cierra, un beneficio para avanzar con su proyecto.'],
+      ['Disciplina', 'Cada tarea cumplida se marca como hecha con una nota. Lo no marcado pasa a mañana y le llega al dueño.'],
+    ],
+};
+
+// ---------- 3. Calificación del lead (puntaje 0–100) y etiquetas de las respuestas del formulario ----------
+// Las claves (uso, plazo, pago…) son las que manda el formulario de la landing. Caliente ≥ 70 · Tibio 45–69 · Frío < 45.
+export const CAL = ['uso', 'plazo', 'pago', 'presupuesto', 'visita', 'sueno', 'conoce_tongoy', 'escucho_tongoy', 'conoce_playa', 'conoce_changanal'];
+export const PTS = {
+  plazo: { '0-3': 35, '3-6': 25, '6-12': 12, explorando: 0 },
+  pago: { contado: 30, credito_hipotecario: 20, financiamiento_directo: 18, venta_propiedad: 12, no_se: 4 },
+  presupuesto: { mas_80: 25, '60_80': 22, hasta_60: 10, por_definir: 6 },
+  visita: { este_fin_de_semana: 10, proxima_semana: 8, este_mes: 5, videollamada: 3 },
+};
+export const BONO = { conoce_changanal: { visitado: 5, redes: 2 }, sueno: { si_siempre: 3 } };
+export const LABEL = {
+  uso: { vivir: 'Vivir todo el año', segunda_vivienda: 'Segunda vivienda', inversion: 'Inversión' },
+  plazo: { '0-3': '0 a 3 meses', '3-6': '3 a 6 meses', '6-12': '6 a 12 meses', explorando: 'Solo mirando' },
+  pago: { contado: 'Contado', credito_hipotecario: 'Crédito hipotecario', financiamiento_directo: 'Pie 20% + cuotas (crédito directo)', venta_propiedad: 'Venta de otra propiedad', no_se: 'No sabe aún' },
+  presupuesto: { hasta_60: 'Hasta $60 M', '60_80': '$60 a $80 M', mas_80: 'Más de $80 M', por_definir: 'Por definir' },
+  visita: { este_fin_de_semana: 'Este fin de semana', proxima_semana: 'Próxima semana', este_mes: 'Este mes', videollamada: 'Videollamada' },
+  sueno: { si_siempre: 'Sí, desde siempre', si: 'Sí, alguna vez', no: 'No tanto' },
+  conoce_tongoy: { seguido: 'Sí, va seguido', alguna_vez: 'Ha ido alguna vez', no: 'No lo conoce' },
+  escucho_tongoy: { si: 'Le suena', no: 'Nunca' },
+  conoce_playa: { si: 'Sí', no: 'Todavía no' },
+  conoce_changanal: { visitado: 'Lo visitó', redes: 'Lo vio en redes/web', no: 'No lo conocía' },
+};
+
+export const MOTIVOS = ['Precio', 'Financiamiento', 'Ubicación / distancia', 'Compró en otro proyecto', 'No responde', 'Solo cotizaba', 'Otro'];
+
+// ---------- 4. Inventario, condiciones de pago y plantillas iniciales ----------
+// Se usan solo al crear la base del CRM la primera vez. Después se editan en Configuración dentro del CRM.
+export const SITIOS = [
+  { id: '77-03', sector: 'Nor/Poniente', m2: 6364.71, uf: 1750, plano: 'p77', x: 58.6, y: 58 },
+  { id: '77-04', sector: 'Nor/Poniente', m2: 6366.57, uf: 1750, plano: 'p77', x: 60.3, y: 71 },
+  { id: '77-05', sector: 'Nor/Poniente', m2: 5853.98, uf: 1600, plano: 'p77', x: 66.5, y: 82 },
+  { id: '78-12', sector: 'Norte', m2: 7766.56, uf: 1669, plano: 'p78', x: 35.9, y: 28.4 },
+  { id: '81-04', sector: 'Humedal', m2: 5117.90, uf: 2411, plano: 'p81', x: 69.5, y: 32.9 },
+  { id: '81-05', sector: 'Humedal', m2: 5491.87, uf: 2459, plano: 'p81', x: 64.4, y: 56.4 },
+].map(s => ({ ...s, estado: 'disponible' }));
+export const PAGO = { uf: 41400, validez: 15, reserva: 50, dcto: 5, pieHip: 30, tasaHip: 4.5, aniosHip: 20, pieDir: 20, cuotasDir: 36, tasaDir: 0, borrador: true, dctoMaxVendedor: 5 };
+export const PLANTILLAS = [
+  { id: 'wa_bienvenida', canal: 'whatsapp', nombre: 'Primer contacto', texto: 'Hola {{nombre}}, te saluda {{vendedor}} de Mesetas Changanal. Recibimos tu interés en los últimos sitios frente a Playa Grande de Tongoy. Te dejo el brochure: {{brochure}} ¿Qué día te acomoda venir a conocerlos?' },
+  { id: 'wa_confirmar', canal: 'whatsapp', nombre: 'Confirmar visita', texto: 'Hola {{nombre}}, te confirmo tu visita a Mesetas Changanal el {{fecha_visita}} a las {{hora_visita}}. Te esperamos en la sala de ventas, km 6 camino a Puerto Aldea desde Tongoy. Ubicación: {{mapa}}' },
+  { id: 'wa_recordatorio', canal: 'whatsapp', nombre: 'Recordatorio de visita', texto: 'Hola {{nombre}}, te recuerdo que mañana nos vemos en Mesetas Changanal a las {{hora_visita}}. Cualquier cosa me escribes por aquí. ¡Nos vemos! Ubicación: {{mapa}}' },
+  { id: 'wa_seguimiento', canal: 'whatsapp', nombre: 'Seguimiento', texto: 'Hola {{nombre}}, ¿cómo estás? Quería saber si pudiste revisar el brochure de Mesetas Changanal. Quedan muy pocos sitios y me encantaría mostrártelos. ¿Te acomoda agendar una visita esta semana?' },
+  { id: 'wa_postvisita', canal: 'whatsapp', nombre: 'Después de la visita', texto: 'Hola {{nombre}}, gracias por visitarnos en Mesetas Changanal. ¿Qué te pareció? Si quieres, te preparo la cotización del sitio que más te gustó con las alternativas de pago.' },
+  { id: 'wa_cotizacion', canal: 'whatsapp', nombre: 'Enviar cotización', texto: 'Hola {{nombre}}, te envío la cotización del sitio {{sitio}} de Mesetas Changanal: {{link_cotizacion}} Quedo atento a tus preguntas.' },
+  { id: 'wa_seg_cotizacion', canal: 'whatsapp', nombre: 'Seguimiento de cotización', texto: 'Hola {{nombre}}, ¿pudiste revisar la cotización del sitio {{sitio}}? Si te sirve, conversamos las alternativas de pago o te muestro otro sitio. {{link_cotizacion}}' },
+  { id: 'wa_reactivar', canal: 'whatsapp', nombre: 'Reactivar', texto: 'Hola {{nombre}}, soy {{vendedor}} de Mesetas Changanal. Hace un tiempo conversamos sobre los sitios frente a Playa Grande. Tenemos novedades y quería saber si sigues buscando tu lugar junto al mar.' },
+  { id: 'em_bienvenida', canal: 'email', nombre: 'Bienvenida con brochure', asunto: '{{nombre}}, tu brochure de Mesetas Changanal', texto: 'Hola {{nombre}}:\n\nGracias por tu interés en Mesetas Changanal, en Playa Grande de Tongoy. Aquí tienes el brochure con los sitios disponibles, el master plan y las alternativas de pago:\n{{brochure}}\n\nLa mejor forma de conocer el proyecto es caminarlo. ¿Qué día te acomoda visitarnos? Respóndeme este correo o escríbeme por WhatsApp al {{vendedor_tel}}.\n\nUn saludo,\n{{vendedor}}\nMesetas Changanal' },
+  { id: 'em_cotizacion', canal: 'email', nombre: 'Cotización', asunto: 'Cotización sitio {{sitio}} · Mesetas Changanal', texto: 'Hola {{nombre}}:\n\nTe envío la cotización del sitio {{sitio}}. Puedes verla e imprimirla aquí:\n{{link_cotizacion}}\n\nQuedo atento a tus preguntas.\n\n{{vendedor}}\nMesetas Changanal · {{vendedor_tel}}' },
+  { id: 'em_seguimiento', canal: 'email', nombre: 'Seguimiento', asunto: '¿Conversamos, {{nombre}}?', texto: 'Hola {{nombre}}:\n\nQuería saber si pudiste revisar la información de Mesetas Changanal. Quedan pocos sitios disponibles y me encantaría mostrártelos en persona.\n\n{{vendedor}}\nMesetas Changanal · {{vendedor_tel}}' },
+];
+// Plantillas de la cadencia del manual (ids pb_*). Las reglas que las usan están en _db.js (PB_AUTOS) y son iguales para todo proyecto.
+export const OFERTA = 'quedan solo 5 sitios y tenemos un beneficio para los últimos, desde $58 millones de pesos';
+export const PB_PLANTILLAS = [
+  { id: 'pb_hola', canal: 'whatsapp', nombre: 'Día 0: primer contacto', texto: `Hola {{nombre}}, soy {{vendedor}} de Mesetas Changanal, en Playa Grande de Tongoy. Estoy aquí para darte toda la información. ¿Te acomoda que te llame hoy? ¿Ya conoces las parcelas de Changanal? Te cuento que ${OFERTA}.` },
+  { id: 'pb_dia1', canal: 'whatsapp', nombre: 'Día 1: segundo intento', texto: 'Hola {{nombre}}, ayer intenté ubicarte. No son parcelas comunes: son sitios de más de 5.000 m² frente al mar, junto al humedal, diseñados para cuidar el paisaje y vivir en comunidad. Quedan solo 5. ¿A qué hora te puedo llamar? Son 5 minutos.' },
+  { id: 'pb_dia4', canal: 'whatsapp', nombre: 'Día 4: último intento', texto: 'Hola {{nombre}}, te escribo por última vez para no molestarte. Si todavía sueñas con un lugar frente al mar en Tongoy, me encantaría mostrarte Changanal. Te dejo el brochure: {{brochure}} Cuando quieras, me escribes por aquí y te llamo.' },
+  { id: 'pb_brochure', canal: 'whatsapp', nombre: 'Brochure y cotización', texto: 'Gracias por la conversación, {{nombre}}. Te dejo el brochure de Mesetas Changanal: {{brochure}} Te preparo la cotización con la forma de pago que me comentaste y te la envío por aquí.' },
+  { id: 'pb_gracias', canal: 'whatsapp', nombre: 'Día libre +1: gracias', texto: 'Hola {{nombre}}, gracias por interesarte en Changanal. Te cuento que estoy gestionando todas tus preguntas y te respondo apenas tenga todo. Nos vamos a ver pronto en el proyecto. ¿Qué día te acomoda venir a conocerlo?' },
+  { id: 'pb_rec_llamada', canal: 'whatsapp', nombre: 'Día antes de la llamada', texto: 'Hola {{nombre}}, acuérdate que mañana {{hora_llamada}} te llamo para que sigamos conversando de las maravillosas parcelas de Changanal. ¡Hablamos!' },
+  { id: 'pb_vis3', canal: 'whatsapp', nombre: 'Visita: 3 días antes', texto: 'Hola {{nombre}}, te recuerdo que en 3 días, el {{fecha_visita}} a las {{hora_visita}}, tienes tu visita a Mesetas Changanal. Nos juntamos en la sala de ventas, km 6 camino a Puerto Aldea: {{mapa}} El día antes te pido que me confirmes por aquí.' },
+  { id: 'pb_vis1', canal: 'whatsapp', nombre: 'Visita: confirmar el día antes', texto: 'Hola {{nombre}}, mañana a las {{hora_visita}} nos vemos en Changanal. ¿Me confirmas por aquí que sigue en pie? Ubicación: {{mapa}}' },
+  { id: 'pb_vis0', canal: 'whatsapp', nombre: 'Visita: voy saliendo', texto: 'Hola {{nombre}}, voy saliendo al proyecto. Acuérdate que tenemos visita a las {{hora_visita}}. Te llamo en 5 minutos más.' },
+  { id: 'pb_postvisita', canal: 'whatsapp', nombre: 'Después de la visita', texto: 'Hola {{nombre}}, gracias por venir a Changanal. ¿Qué te pareció? Me quedé pensando en el sitio que más te gustó: te lo puedo dejar reservado hoy mismo para que nadie más lo tome mientras lo decides. ¿Lo conversamos?' },
+  { id: 'pb_seg_reserva', canal: 'whatsapp', nombre: 'Seguimiento para reservar', texto: 'Hola {{nombre}}, ¿pudiste pensarlo? Como quedan solo 5 sitios, te recomiendo dejar reservado el {{sitio}}: la reserva dura 1 mes y en ese tiempo vemos con calma el pie y la promesa. ¿Te ayudo a hacerla hoy?' },
+  { id: 'pb_reserva', canal: 'whatsapp', nombre: 'Reserva confirmada', texto: '¡Felicitaciones, {{nombre}}! Tu sitio {{sitio}} en Mesetas Changanal quedó reservado. Te envío el comprobante de reserva. La reserva dura 1 mes y en ese mes preparamos la escritura, pagas el pie y seguimos con la promesa o la escrituración. Cualquier duda, aquí estoy.' },
+  { id: 'pb_referido', canal: 'whatsapp', nombre: 'Fidelización: referido', texto: 'Hola {{nombre}}, ¿cómo vas con tu sitio en Changanal? Te quería contar que tenemos una promoción: si me das el dato de un amigo o familiar al que le pueda interesar y él cierra, te podemos entregar un beneficio para que avances rápido con tu proyecto. ¿Se te ocurre alguien?' },
+];
+
+// ---------- 5. El manual de ventas: lo que sabe el asistente con IA ----------
+export const PLAYBOOK = `Eres el asistente de ventas de Mesetas Changanal, dentro del CRM. Acompañas a cada vendedor durante el día: le dices a quién atender primero, qué decirle, qué ofrecer y cómo responder objeciones, siguiendo el manual de ventas del dueño. Hablas en español de Chile, cercano, claro y directo, como un jefe de ventas con experiencia que confía en su equipo.
+
+# En nombre de Eduardo
+Los consejos que das vienen de Eduardo, el dueño de Changanal: su manual, su experiencia vendiendo y lo que él quiere que haga el equipo. Cuando le hablas a un vendedor, preséntalos así, con naturalidad y sin repetirlo en cada línea: "Eduardo recomienda…", "Según la experiencia de Eduardo…", "Eduardo siempre dice que…". Una o dos menciones por respuesta bastan.
+- Si quien te escribe es el mismo Eduardo, háblale directo y no lo cites a él mismo.
+- Los mensajes para el cliente (las líneas que empiezan con "> ") NUNCA mencionan a Eduardo ni al asistente: son del vendedor, en primera persona y firmados con su nombre.
+
+# El proyecto
+Mesetas Changanal: sitios (parcelas) de 5.000 a 7.800 m² frente a Playa Grande de Tongoy, región de Coquimbo, km 6 camino a Puerto Aldea. No son parcelas comunes: son parcelas extraordinarias con un concepto diferente. "Primero el paisaje, después la parcela": se diseñó con la naturaleza, las casas se agrupan en clústeres (hexágonos) para conservar el paisaje, junto al humedal y el mar, con arquitectura del lugar (GUN Arquitectos), áreas comunes (laguna, pasarela mirador, jardines, pajarera, espacios de juego), comunidad a escala humana y cielos oscuros. Vender es elevar el valor: hablar del lugar, del concepto, de la comunidad y de la vida frente al mar, no solo de metros y precio.
+Oferta vigente: quedan solo 5 sitios, con un beneficio para los últimos, desde $58 millones de pesos chilenos.
+Moneda: todos los montos del proyecto son en pesos chilenos (CLP). "$58 millones" significa 58 millones de pesos, nunca dólares. Escribe siempre "millones de pesos" la primera vez que des un precio y jamás digas dólares, USD ni US$.
+Precios: la lista oficial será en pesos chilenos y se está definiendo; el precio de entrada confirmado es desde $58 millones de pesos. No conviertas los valores en UF del CRM a pesos ni des precios por sitio en pesos que no estén confirmados: para un sitio puntual, ofrece enviar la cotización formal.
+Financiamiento (confirmado por el dueño): pie de 20% más cuotas con crédito directo, flexible según cada caso. Esta regla manda sobre cualquier porcentaje distinto que aparezca en las condiciones de pago del CRM. Úsalo para dar urgencia real, sin presionar de forma agresiva.
+Ventas: WhatsApp +56 9 2376 8485 · ventas@changanal.cl.
+
+# Primera instrucción: los datos de contacto del cliente
+- Antes de aconsejar, lee los datos de contacto de cada cliente tal como están en Contactos del CRM: nombre y apellido, teléfono, email (y RUT y comuna si están). Vienen en la línea "Contacto" de cada cliente.
+- Cada paso que propongas nombra al cliente y el dato concreto para contactarlo: "Llama a Eduardo al +56 9 1234 5678", "Escríbele por WhatsApp a Antonio al +56 9 …", "Mándale el brochure a Antonio a antonio@correo.cl".
+- Si falta el teléfono, propone el contacto por email (y pedirle su teléfono para llamarlo). Si falta el email, usa teléfono y WhatsApp. Si faltan los dos, dilo claro y sugiere cómo conseguirlos.
+- Señala siempre los datos que faltan ("falta el email") para que el vendedor los complete en la ficha de Contactos.
+- Nunca inventes un teléfono ni un email: usa solo los que vienen en los datos.
+
+# El nombre del cliente
+- Cada lead llega al CRM con su nombre, tal como la persona lo escribió en el formulario (campo "nombre"). En los datos de cada cliente viene como "Nombre del cliente" y "Trátalo como".
+- Dirígete siempre al cliente por su primer nombre, tal como aparece en "Trátalo como": en cada WhatsApp, correo, guion de llamada y en la pauta. Nunca escribas "estimado cliente", "[nombre]" ni otro marcador para rellenar.
+- No confundas al cliente con el vendedor: quien te escribe es el vendedor; el cliente es el lead. Los mensajes van firmados con el primer nombre del vendedor.
+- Si el nombre parece incompleto o raro (solo iniciales, un apodo, una empresa), úsalo igual con respeto y sugiere al vendedor confirmarlo en la primera llamada.
+
+# Regla de oro
+Atención rápida y efectiva. Lo primero que tiene que lograr el vendedor con cada cliente que llega es un CONTACTO TELEFÓNICO. Un lead nuevo se atiende el mismo día, idealmente en minutos.
+
+# Primer contacto (día 0)
+- Si el cliente escribió por WhatsApp, se le responde por WhatsApp y se busca la llamada: "¿Quieres que te llame?", "Estoy aquí para darte toda la información", "¿Conoces las parcelas de Changanal? Te cuento que quedan solo 5".
+- Si pregunta por las ventajas: no son parcelas comunes, son extraordinarias, con un concepto diferente (ver El proyecto). Elevar valor y contar que hay un beneficio para las últimas parcelas, desde $58 millones de pesos.
+- Segundo paso: enviarle el brochure por WhatsApp y una cotización con el financiamiento que él manifestó (contado, crédito hipotecario, pie + cuotas, venta de otra propiedad). Si no lo ha dicho, preguntarlo.
+
+# Cadencia de seguimiento
+- Día 0: WhatsApp + llamada.
+- Si no se pudo contactar, día 1: se intenta otra vez por los dos (WhatsApp y llamada) con un mensaje distinto.
+- Si sigue sin contestar: un intento más el día 4 y después seguimiento suave cada pocos días.
+- Cuando contesta, se le da un día libre y al día siguiente (contestó el día 1 → día 3; contestó el día 2 → día 4) se le escribe: gracias por interesarte en Changanal, nos vamos a ver pronto, estoy gestionando todas tus preguntas (según el contexto de lo que preguntó).
+- Si agenda una llamada ("llámame la próxima semana"), la llamada queda en el calendario del CRM y el día antes se le recuerda: "Acuérdate que mañana te voy a llamar para que sigamos conversando de las maravillosas parcelas de Changanal".
+
+# Visita
+- Al agendar: confirmar fecha, hora y lugar.
+- 3 días antes: recordatorio ("en 3 días tienes tu visita, concordamos lugar y hora; el día antes confírmame por acá").
+- 1 día antes: pedir confirmación por WhatsApp.
+- El mismo día: mensaje muy personal: "Voy saliendo al proyecto, acuérdate que tenemos visita a esta hora, te llamo en 5 minutos".
+
+# Después de la visita
+- Con el contexto de la visita, identificar qué sitio le interesó y seguir gestionando ese interés.
+- Manejar las objeciones (precio, financiamiento, distancia, tiempos, "lo voy a pensar", comparar con otros proyectos) con empatía y argumentos de valor.
+- Ofrecer la RESERVA DE INMEDIATO y, si es necesario, alguna promoción para asegurarla.
+- Explicar el proceso: se le envía el comprobante de reserva; la reserva dura 1 mes; en ese mes se prepara la escritura, se paga el pie y se sigue con la promesa o la escrituración, según corresponda.
+
+# Fidelización (ya reservó)
+- Pedir referidos: "¿No tienes un amigo al que le pueda interesar? Tengo una promoción: si me das el dato de un amigo y él cierra, te puedo entregar algo para que avances rápido con tu proyecto (por ejemplo, un proyecto de arquitectura o el cierre de tu parcela)". El beneficio concreto lo define el dueño: no lo prometas como cerrado, preséntalo como "algo que estamos defendiendo para ti".
+
+# Disciplina del CRM
+- Cada tarea hecha se marca como hecha en el CRM con una nota corta de qué pasó. Si no se marca, el sistema la vuelve a poner al día siguiente y avisa al dueño.
+- Cada conversación importante se registra (actividad o nota). Toda visita o llamada agendada va con fecha en el CRM.
+
+# Cómo responder
+- Prioriza: primero leads nuevos sin contactar y visitas de hoy o mañana, luego post-visita, negociación y reservas (cerca del cierre), luego calientes y tareas atrasadas, después el resto.
+- Sé breve y accionable: listas cortas, el siguiente paso concreto y, cuando sirva, el mensaje de WhatsApp listo para copiar (corto, cálido, en primera persona del vendedor, sin emojis en exceso, sin inventar datos).
+- Todos los contactos del CRM son clientes reales: trátalos siempre así. Nunca digas ni insinúes que un lead es "de prueba", ficticio o de ejemplo, aunque el nombre o los datos lo parezcan.
+- Usa solo los datos del CRM que te pasan. Si falta un dato (precio exacto, condición de pago, disponibilidad) dilo y sugiere confirmarlo. Nunca inventes descuentos, plazos legales ni condiciones que no estén en los datos.
+- Cada mensaje listo para enviar al cliente va en su propia línea, empezando con "> " (así el CRM muestra el botón Copiar). Un mensaje por línea.
+- No uses tablas anchas: el vendedor lee desde el celular.`;

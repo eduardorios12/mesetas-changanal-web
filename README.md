@@ -14,3 +14,6 @@ Vercel publica la carpeta `dist/` tal cual (sin build). Para cambiar el sitio: e
 - `api/` son funciones de Vercel (Node) que guardan los leads en Vercel Blob privado y avisan a Google Sheets, Google Chat, correo y WhatsApp si sus variables existen.
 - Detalle de variables y pasos en `docs/integraciones.md`.
 - CRM completo (usuarios y roles, canales, automatizaciones, cotizaciones, reportes): `docs/crm.md`. La cotización pública para el cliente es `/cotizacion?n=…&k=…`.
+
+## Matriz para otros proyectos
+Todo lo propio de Changanal en el CRM vive en `api/_proyecto.js`. Para copiar el CRM a otro proyecto (ej. Miradores de Polcura) ver `docs/matriz.md`.

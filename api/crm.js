@@ -3,6 +3,7 @@ import { ETAPAS, ETAPA_N, CANALES, LABEL, lbl, json, body, clean, qp, score, nor
 import { load, tx, NOWRITE, ROLES, can, perms, canSee, canEdit, pubUser, hashPw, checkPw, checkMaster, sessionCookie, LOGOUT, sessionUser, hist, setEtapa, upsertLead, fixLead, userName } from './_db.js';
 import { fire, tick, runFx, applyFxLog, TRIGGERS, ACCIONES, vars, render } from './_auto.js';
 import { priorities, pautaDia, consejo, aiOn, MODEL } from './_coach.js';
+import { PROYECTO, PANTALLA } from './_proyecto.js';
 
 const LEAD_CAMPOS = ['visita_fecha', 'visita_hora', 'sitio', 'valor', 'motivo_perdida', 'nombre', 'telefono', 'email', 'rut', 'canal', 'campana', 'uso', 'plazo', 'pago', 'presupuesto', 'visita', 'comuna'];
 const ETQ = { visita_fecha: 'Fecha de visita', visita_hora: 'Hora de visita', sitio: 'Sitio de interés', valor: 'Valor', motivo_perdida: 'Motivo de pérdida', nombre: 'Nombre', telefono: 'Teléfono', email: 'Email', rut: 'RUT', canal: 'Canal', campana: 'Campaña', comuna: 'Comuna' };
@@ -68,7 +69,7 @@ export default async function handler(req, res) {
       const rows = ls.map(l => cols.map(c => esc(
         c.startsWith('utm_') ? l.origen?.[c] : c === 'ultima_nota' ? l.notas?.at(-1)?.txt : c === 'responsable' ? userName(db, l.responsable_id) : c === 'canal' ? CANALES[l.canal] : c === 'etapa' ? ETAPA_N[l.etapa] : LABEL[c] ? lbl(c, l[c]) : l[c])).join(';'));
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="leads-changanal-${today()}.csv"`);
+      res.setHeader('Content-Disposition', `attachment; filename="leads-${PROYECTO.corto.toLowerCase()}-${today()}.csv"`);
       res.setHeader('Cache-Control', 'no-store');
       return res.end('﻿' + cols.join(';') + '\n' + rows.join('\n'));
     }
@@ -339,7 +340,7 @@ export default async function handler(req, res) {
     }
     if (a === 'test_email') {
       if (!can(me, 'config')) deny();
-      const r = await sendEmail({ to: me.email, subject: 'Prueba del CRM Changanal', text: 'Si lees esto, los correos del CRM funcionan.' });
+      const r = await sendEmail({ to: me.email, subject: `Prueba del CRM ${PROYECTO.corto}`, text: 'Si lees esto, los correos del CRM funcionan.' });
       return json(res, 200, { ok: r === 'ok', error: r === 'off' ? 'Falta RESEND_API_KEY en Vercel' : '' });
     }
     return json(res, 400, { ok: false, error: 'accion' });
@@ -364,7 +365,7 @@ function bootData(db, me) {
   const ids = new Set(leads.map(l => l.id));
   return {
     ok: true, version: db.meta.version, me: { ...pubUser(me), perms: perms(me) },
-    roles: ROLES, users: db.users.map(pubUser), etapas: ETAPAS, etapa_n: ETAPA_N, canales: CANALES, labels: LABEL, triggers: TRIGGERS, acciones: ACCIONES,
+    roles: ROLES, users: db.users.map(pubUser), etapas: ETAPAS, etapa_n: ETAPA_N, canales: CANALES, labels: LABEL, proyecto: PANTALLA, triggers: TRIGGERS, acciones: ACCIONES,
     config: db.config, leads, quotes: db.quotes.filter(q => ids.has(q.lead_id)), integraciones: { ...INTEG(), ia: aiOn() }, ultimo_tick: db.meta.ultimo_tick, migrados: db.meta.migrados,
     prioridad: priorities(db, leads), pauta: (db.coach || {})[me.id] || null, modelo: MODEL,
   };

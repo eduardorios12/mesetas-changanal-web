@@ -1,16 +1,26 @@
 // POST /api/lead: formulario de la landing (canal web).
 // POST /api/lead?fuente=externo con cabecera x-api-key = INGEST_KEY: entrada genérica para Zapier, Make, portales, etc.
-//   Cuerpo: { nombre, telefono, email, canal?, campana?, mensaje?, utm_source?, ... }
+//   Cuerpo: { nombre, telefono, email, canal?, campana?, mensaje?, respuestas?: { pregunta: respuesta }, utm_source?, ... }
+//   La planilla de Meta (docs/apps-script-meta-a-crm.js) usa esta entrada con canal 'meta'.
 import crypto from 'node:crypto';
 import { json, body, clean, qp, LABEL, CANALES, toSheets, toChat, chatLead, sendEmail, resumen, normTel, brochureUrl } from './_lib.js';
 import { upsertLead } from './_db.js';
 import { fire, runFx, applyFxLog } from './_auto.js';
 import { tx } from './_db.js';
+import { CAL } from './_proyecto.js';
 
 const pick = (k, v) => (LABEL[k] && Object.prototype.hasOwnProperty.call(LABEL[k], v) ? v : '');
-const CAL = ['uso', 'plazo', 'pago', 'presupuesto', 'visita', 'sueno', 'conoce_tongoy', 'escucho_tongoy', 'conoce_playa', 'conoce_changanal'];
+
+// Sitio en otro hosting (ej. un .cl): CORS_ORIGINS="https://www.misitio.cl,https://misitio.cl" en Vercel permite que su
+// formulario mande los leads directo aquí. Sin la variable, solo se aceptan formularios del mismo dominio del CRM.
+function cors(req, res) {
+  const o = req.headers.origin || '', ok = (process.env.CORS_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
+  if (o && ok.includes(o)) { res.setHeader('Access-Control-Allow-Origin', o); res.setHeader('Vary', 'Origin'); res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type'); }
+}
 
 export default async function handler(req, res) {
+  cors(req, res);
+  if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
   if (req.method !== 'POST') return json(res, 405, { ok: false });
   const d = await body(req);
   const externo = qp(req, 'fuente') === 'externo';
@@ -23,6 +33,7 @@ export default async function handler(req, res) {
   const data = {
     nombre: clean(d.nombre || [d.first_name, d.last_name].filter(Boolean).join(' ') || d.full_name, 80), telefono: d.telefono || d.phone || d.phone_number, email: d.email,
     ...Object.fromEntries(CAL.map(k => [k, pick(k, d[k])])), mensaje: d.mensaje, campana: d.campana,
+    respuestas: externo && d.respuestas && typeof d.respuestas === 'object' ? Object.fromEntries(Object.entries(d.respuestas).slice(0, 20).map(([k, v]) => [clean(k, 60), clean(v, 300)]).filter(([k, v]) => k && v)) : undefined,
     acepta: !!d.acepta, pagina: clean(d.pagina, 80),
     origen: Object.fromEntries(Object.entries(d.origen || (externo ? { utm_source: d.utm_source || canal, utm_campaign: d.utm_campaign || d.campana } : {})).slice(0, 12).map(([k, v]) => [clean(k, 30), clean(v, 300)])),
     ip_pais: req.headers['x-vercel-ip-country'] || '', ip_ciudad: decodeURIComponent(req.headers['x-vercel-ip-city'] || ''),
