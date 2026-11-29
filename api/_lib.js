@@ -1,38 +1,16 @@
-// Utilidades compartidas: almacenamiento de leads (Vercel Blob privado), puntaje, sesión del CRM y avisos.
-import { put, get, list } from '@vercel/blob';
+// Utilidades compartidas: calificación, etiquetas, envíos (Sheets, Chat, correo, WhatsApp) y helpers HTTP.
 import crypto from 'node:crypto';
 
 export const ETAPAS = ['nuevo', 'contactado', 'visita_agendada', 'visito', 'negociacion', 'reserva', 'vendido', 'perdido'];
-const PREFIX = 'leads/';
+export const ETAPA_N = { nuevo: 'Nuevo', contactado: 'Contactado', visita_agendada: 'Visita agendada', visito: 'Visitó', negociacion: 'Negociación', reserva: 'Reserva / promesa', vendido: 'Vendido', perdido: 'Perdido' };
+export const CANALES = { web: 'Formulario web', meta: 'Formulario Meta', whatsapp: 'WhatsApp', telefono: 'Teléfono', presencial: 'Presencial', referido: 'Referido', portal: 'Portal inmobiliario', instagram: 'Instagram', email: 'Correo', evento: 'Evento / feria', otro: 'Otro' };
+export const BASE = () => process.env.PUBLIC_URL || 'https://mesetas-changanal-web.vercel.app';
 
-// ---------- almacenamiento ----------
-export async function saveLead(lead) {
-  lead.actualizado = new Date().toISOString();
-  await put(PREFIX + lead.id + '.json', JSON.stringify(lead), {
-    access: 'private', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 60,
-  });
-  return lead;
+export function newId(p = '') {
+  const d = new Date(); const z = n => String(n).padStart(2, '0');
+  return `${p}${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${crypto.randomBytes(4).toString('hex')}`;
 }
-export async function getLead(id) {
-  if (!/^[a-z0-9-]{6,40}$/i.test(id || '')) return null;
-  const r = await get(PREFIX + id + '.json', { access: 'private', useCache: false });
-  if (!r) return null;
-  return await new Response(r.stream).json();
-}
-export async function allLeads() {
-  const blobs = []; let cursor;
-  do { const r = await list({ prefix: PREFIX, limit: 1000, cursor }); blobs.push(...r.blobs); cursor = r.hasMore ? r.cursor : null; } while (cursor);
-  const out = []; const ids = blobs.map(b => b.pathname.slice(PREFIX.length, -5));
-  for (let i = 0; i < ids.length; i += 20) {
-    const chunk = await Promise.all(ids.slice(i, i + 20).map(id => getLead(id).catch(() => null)));
-    out.push(...chunk.filter(Boolean));
-  }
-  return out.sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
-}
-export function newId() {
-  const d = new Date(); const p = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${crypto.randomBytes(4).toString('hex')}`;
-}
+export const rid = (n = 6) => crypto.randomBytes(n).toString('hex');
 
 // ---------- calificación ----------
 const PTS = {
@@ -60,98 +38,110 @@ export const LABEL = {
 };
 export const lbl = (k, v) => (LABEL[k] && LABEL[k][v]) || v || '';
 
-// ---------- sesión del CRM ----------
-const SECRET = () => process.env.CRM_SECRET || process.env.CRM_PASSWORD || '';
-const sign = v => crypto.createHmac('sha256', SECRET()).update(v).digest('hex');
-export function sessionCookie() {
-  const exp = String(Date.now() + 30 * 864e5); const v = exp + '.' + sign(exp);
-  return `chg_crm=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${30 * 86400}`;
+// ---------- normalización ----------
+export function normTel(v) {
+  let d = String(v ?? '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('56')) d = d.slice(2);
+  if (d.length === 8) d = '9' + d; // número sin el 9 inicial
+  return d.length === 9 ? '+56' + d : '+' + (String(v).replace(/\D/g, ''));
 }
-export function authed(req) {
-  if (!SECRET()) return false;
-  const m = /(?:^|;\s*)chg_crm=(\d+)\.([a-f0-9]{64})/.exec(req.headers.cookie || '');
-  if (!m || Number(m[1]) < Date.now()) return false;
-  const a = Buffer.from(sign(m[1])), b = Buffer.from(m[2]);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-export function checkPassword(p) {
-  const want = process.env.CRM_PASSWORD || ''; if (!want || typeof p !== 'string') return false;
-  const a = crypto.createHash('sha256').update(p).digest(), b = crypto.createHash('sha256').update(want).digest();
-  return crypto.timingSafeEqual(a, b);
-}
-
-// ---------- avisos (cada uno se activa solo si su variable de entorno existe) ----------
-const withTimeout = (p, ms = 6000) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
-const post = (url, body, headers = {}) => withTimeout(fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }));
+export const normMail = v => String(v ?? '').trim().toLowerCase().slice(0, 120);
+export const clean = (v, n = 200) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+export const today = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // fecha en Chile (aprox. UTC-3)
+export const addDays = (iso, n) => { const d = new Date((iso || today()) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + Number(n || 0)); return d.toISOString().slice(0, 10); };
 
 export function resumen(l) {
-  return `${l.nombre} · ${l.telefono} · ${l.email}\nUso: ${lbl('uso', l.uso)} · Plazo: ${lbl('plazo', l.plazo)}\nPago: ${lbl('pago', l.pago)} · Presupuesto: ${lbl('presupuesto', l.presupuesto)}\nVisita: ${lbl('visita', l.visita)} · Puntaje ${l.puntaje} (${l.temperatura})\nSueño mar: ${lbl('sueno', l.sueno)} · Tongoy: ${lbl('conoce_tongoy', l.conoce_tongoy)} · Changanal: ${lbl('conoce_changanal', l.conoce_changanal)}`;
+  return `${l.nombre} · ${l.telefono} · ${l.email}\nCanal: ${CANALES[l.canal] || l.canal || '—'}\nUso: ${lbl('uso', l.uso)} · Plazo: ${lbl('plazo', l.plazo)}\nPago: ${lbl('pago', l.pago)} · Presupuesto: ${lbl('presupuesto', l.presupuesto)}\nVisita: ${lbl('visita', l.visita)} · Puntaje ${l.puntaje} (${l.temperatura})`;
 }
 
-// Google Sheets: Apps Script publicado como aplicación web (ver docs/integraciones.md)
-async function toSheets(l) {
+// ---------- envíos (cada uno se activa solo si su variable de entorno existe) ----------
+const withTimeout = (p, ms = 8000) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
+const post = (url, body, headers = {}) => withTimeout(fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }));
+
+export const INTEG = () => {
+  const e = process.env;
+  return {
+    almacenamiento: !!(e.BLOB_READ_WRITE_TOKEN || e.CRM_LOCAL_DB), sheets: !!e.GOOGLE_SHEETS_WEBHOOK_URL, chat: !!e.GOOGLE_CHAT_WEBHOOK_URL,
+    email: !!e.RESEND_API_KEY, whatsapp: !!(e.WHATSAPP_TOKEN && e.WHATSAPP_PHONE_NUMBER_ID), meta_leads: !!e.META_PAGE_TOKEN, ingest: !!e.INGEST_KEY,
+  };
+};
+
+export async function toSheets(l) {
   const url = process.env.GOOGLE_SHEETS_WEBHOOK_URL; if (!url) return 'off';
   await post(url, {
     id: l.id, fecha: l.creado, nombre: l.nombre, telefono: l.telefono, email: l.email,
     uso: lbl('uso', l.uso), plazo: lbl('plazo', l.plazo), pago: lbl('pago', l.pago), presupuesto: lbl('presupuesto', l.presupuesto),
-    visita: lbl('visita', l.visita), puntaje: l.puntaje, temperatura: l.temperatura, etapa: l.etapa,
+    visita: lbl('visita', l.visita), puntaje: l.puntaje, temperatura: l.temperatura, etapa: l.etapa, canal: CANALES[l.canal] || l.canal,
     sueno: lbl('sueno', l.sueno), conoce_tongoy: lbl('conoce_tongoy', l.conoce_tongoy), conoce_changanal: lbl('conoce_changanal', l.conoce_changanal),
     secret: process.env.GOOGLE_SHEETS_SECRET || '',
     utm_source: l.origen?.utm_source || '', utm_campaign: l.origen?.utm_campaign || '', utm_content: l.origen?.utm_content || '',
   });
   return 'ok';
 }
-// Google Chat: webhook entrante de un espacio (Apps e integraciones > Webhooks)
-async function toChat(l) {
+export async function toChat(text) {
   const url = process.env.GOOGLE_CHAT_WEBHOOK_URL; if (!url) return 'off';
+  await post(url, { text }); return 'ok';
+}
+export function chatLead(l) {
   const ico = { caliente: '🔥', tibio: '🌤️', frio: '❄️' }[l.temperatura] || '';
-  const base = process.env.PUBLIC_URL || 'https://mesetas-changanal-web.vercel.app';
-  await post(url, { text: `${ico} *Nuevo lead Changanal* (${l.temperatura})\n${resumen(l)}\nWhatsApp: https://wa.me/${l.telefono.replace(/\D/g, '')}\nCRM: ${base}/crm#${l.id}` });
-  return 'ok';
+  return `${ico} *Nuevo lead Changanal* (${l.temperatura}) · ${CANALES[l.canal] || l.canal}\n${resumen(l)}\nWhatsApp: https://wa.me/${String(l.telefono).replace(/\D/g, '')}\nCRM: ${BASE()}/crm#${l.id}`;
 }
-// Correo a ventas con Resend (opcional)
-async function toEmail(l) {
+// Correo con Resend. `to` puede ser string o lista.
+export async function sendEmail({ to, subject, text, html, replyTo }) {
   const key = process.env.RESEND_API_KEY; if (!key) return 'off';
-  await post('https://api.resend.com/emails', {
-    from: process.env.EMAIL_FROM || 'Changanal Leads <onboarding@resend.dev>', to: (process.env.NOTIFY_EMAIL || 'ventas@changanal.cl').split(','),
-    subject: `Nuevo lead (${l.temperatura}) · ${l.nombre}`, text: resumen(l),
+  const r = await post('https://api.resend.com/emails', {
+    from: process.env.EMAIL_FROM || 'Mesetas Changanal <onboarding@resend.dev>', to: Array.isArray(to) ? to : String(to).split(','),
+    subject, text, html, reply_to: replyTo || process.env.EMAIL_REPLY_TO || 'ventas@changanal.cl',
   }, { Authorization: 'Bearer ' + key });
+  if (!r.ok) throw new Error('Resend: ' + (await r.text()).slice(0, 200));
   return 'ok';
 }
-// WhatsApp Business (Meta Cloud API): envía al cliente una plantilla aprobada con el brochure en PDF
-export async function sendWhatsApp(l) {
+// WhatsApp Business (Meta Cloud API): plantilla aprobada. `doc` agrega un PDF en el encabezado.
+export async function sendWhatsAppTemplate(tel, { template, lang, params = [], doc }) {
   const token = process.env.WHATSAPP_TOKEN, phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID; if (!token || !phoneId) return 'off';
-  const base = process.env.PUBLIC_URL || 'https://mesetas-changanal-web.vercel.app';
+  const components = [];
+  if (doc) components.push({ type: 'header', parameters: [{ type: 'document', document: { link: doc.link, filename: doc.filename } }] });
+  if (params.length) components.push({ type: 'body', parameters: params.map(t => ({ type: 'text', text: String(t || '-') })) });
   const r = await post(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
-    messaging_product: 'whatsapp', to: l.telefono.replace(/\D/g, ''), type: 'template',
-    template: {
-      name: process.env.WHATSAPP_TEMPLATE || 'brochure_changanal', language: { code: process.env.WHATSAPP_TEMPLATE_LANG || 'es' },
-      components: [
-        { type: 'header', parameters: [{ type: 'document', document: { link: process.env.BROCHURE_URL || base + '/brochure/mesetas-changanal-brochure.pdf', filename: 'Mesetas-Changanal-brochure.pdf' } }] },
-        { type: 'body', parameters: [{ type: 'text', text: (l.nombre || '').split(' ')[0] || 'hola' }] },
-      ],
-    },
+    messaging_product: 'whatsapp', to: String(tel).replace(/\D/g, ''), type: 'template',
+    template: { name: template, language: { code: lang || process.env.WHATSAPP_TEMPLATE_LANG || 'es' }, components },
   }, { Authorization: 'Bearer ' + token });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error('WhatsApp API: ' + JSON.stringify(j.error || j).slice(0, 300));
   return 'ok';
 }
-export async function notifyAll(l) {
-  const names = ['sheets', 'chat', 'email', 'whatsapp'];
-  const res = await Promise.allSettled([toSheets(l), toChat(l), toEmail(l), sendWhatsApp(l)]);
-  const out = {}; res.forEach((r, i) => { out[names[i]] = r.status === 'fulfilled' ? r.value : 'error: ' + r.reason?.message; });
-  return out;
+// Texto libre por WhatsApp: solo permitido dentro de las 24 h desde el último mensaje del cliente.
+export async function sendWhatsAppText(tel, text) {
+  const token = process.env.WHATSAPP_TOKEN, phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID; if (!token || !phoneId) return 'off';
+  const r = await post(`https://graph.facebook.com/v21.0/${phoneId}/messages`, { messaging_product: 'whatsapp', to: String(tel).replace(/\D/g, ''), type: 'text', text: { body: text } }, { Authorization: 'Bearer ' + token });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('WhatsApp API: ' + JSON.stringify(j.error || j).slice(0, 300));
+  return 'ok';
+}
+export async function sendBrochure(l) {
+  return sendWhatsAppTemplate(l.telefono, {
+    template: process.env.WHATSAPP_TEMPLATE || 'brochure_changanal', params: [(l.nombre || '').split(' ')[0] || 'hola'],
+    doc: { link: process.env.BROCHURE_URL || BASE() + '/brochure/mesetas-changanal-brochure.pdf', filename: 'Mesetas-Changanal-brochure.pdf' },
+  });
 }
 
+// ---------- HTTP ----------
 export function json(res, code, body, headers = {}) {
   res.statusCode = code; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.setHeader('Cache-Control', 'no-store');
   Object.entries(headers).forEach(([k, v]) => res.setHeader(k, v));
   res.end(JSON.stringify(body));
 }
 export async function body(req) {
-  if (req.body && typeof req.body === 'object') return req.body;
+  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return req.body;
   if (typeof req.body === 'string') { try { return JSON.parse(req.body); } catch { return {}; } }
-  const chunks = []; for await (const c of req) chunks.push(c);
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { return {}; }
+  if (Buffer.isBuffer(req.body)) { try { return JSON.parse(req.body.toString('utf8') || '{}'); } catch { return {}; } }
+  const raw = await rawBody(req);
+  try { return JSON.parse(raw || '{}'); } catch { return {}; }
 }
-export const clean = (v, n = 200) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+// Cuerpo sin procesar (para verificar firmas). No tocar req.body antes: el getter de Vercel consume el stream.
+export async function rawBody(req) {
+  const chunks = []; for await (const c of req) chunks.push(c);
+  return Buffer.concat(chunks).toString('utf8');
+}
+export const qp = (req, k) => (req.query && req.query[k]) ?? new URL(req.url, 'http://x').searchParams.get(k);

@@ -1,36 +1,50 @@
-// POST /api/lead: recibe el formulario de la landing, califica, guarda y avisa.
-import { saveLead, newId, score, notifyAll, json, body, clean, LABEL } from './_lib.js';
+// POST /api/lead: formulario de la landing (canal web).
+// POST /api/lead?fuente=externo con cabecera x-api-key = INGEST_KEY: entrada genérica para Zapier, Make, portales, etc.
+//   Cuerpo: { nombre, telefono, email, canal?, campana?, mensaje?, utm_source?, ... }
+import crypto from 'node:crypto';
+import { json, body, clean, qp, LABEL, CANALES, toSheets, toChat, chatLead, sendEmail, resumen, normTel } from './_lib.js';
+import { upsertLead } from './_db.js';
+import { fire, runFx, applyFxLog } from './_auto.js';
+import { tx } from './_db.js';
 
 const pick = (k, v) => (LABEL[k] && Object.prototype.hasOwnProperty.call(LABEL[k], v) ? v : '');
+const CAL = ['uso', 'plazo', 'pago', 'presupuesto', 'visita', 'sueno', 'conoce_tongoy', 'escucho_tongoy', 'conoce_playa', 'conoce_changanal'];
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { ok: false });
   const d = await body(req);
-  if (d.empresa) return json(res, 200, { ok: true }); // trampa anti-bots
-  const telefono = '+56' + clean(d.telefono, 20).replace(/\D/g, '').replace(/^56/, '');
-  const lead = {
-    id: newId(), creado: new Date().toISOString(), etapa: 'nuevo',
-    nombre: clean(d.nombre, 80), telefono, email: clean(d.email, 120).toLowerCase(),
-    uso: pick('uso', d.uso), plazo: pick('plazo', d.plazo), pago: pick('pago', d.pago),
-    presupuesto: pick('presupuesto', d.presupuesto), visita: pick('visita', d.visita),
-    sueno: pick('sueno', d.sueno), conoce_tongoy: pick('conoce_tongoy', d.conoce_tongoy), escucho_tongoy: pick('escucho_tongoy', d.escucho_tongoy),
-    conoce_playa: pick('conoce_playa', d.conoce_playa), conoce_changanal: pick('conoce_changanal', d.conoce_changanal),
+  const externo = qp(req, 'fuente') === 'externo';
+  if (externo) {
+    const want = process.env.INGEST_KEY || '', got = String(req.headers['x-api-key'] || qp(req, 'key') || '');
+    if (!want || got.length !== want.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want))) return json(res, 401, { ok: false });
+  } else if (d.empresa) return json(res, 200, { ok: true }); // trampa anti-bots
+
+  const canal = externo ? (CANALES[d.canal] ? d.canal : 'otro') : 'web';
+  const data = {
+    nombre: clean(d.nombre || [d.first_name, d.last_name].filter(Boolean).join(' ') || d.full_name, 80), telefono: d.telefono || d.phone || d.phone_number, email: d.email,
+    ...Object.fromEntries(CAL.map(k => [k, pick(k, d[k])])), mensaje: d.mensaje, campana: d.campana,
     acepta: !!d.acepta, pagina: clean(d.pagina, 80),
-    origen: Object.fromEntries(Object.entries(d.origen || {}).slice(0, 12).map(([k, v]) => [clean(k, 30), clean(v, 300)])),
+    origen: Object.fromEntries(Object.entries(d.origen || (externo ? { utm_source: d.utm_source || canal, utm_campaign: d.utm_campaign || d.campana } : {})).slice(0, 12).map(([k, v]) => [clean(k, 30), clean(v, 300)])),
     ip_pais: req.headers['x-vercel-ip-country'] || '', ip_ciudad: decodeURIComponent(req.headers['x-vercel-ip-city'] || ''),
-    notas: [], historial: [{ t: new Date().toISOString(), tipo: 'creado', txt: 'Lead desde la landing' }],
-    visita_fecha: '', visita_hora: '', responsable: '', sitio: '', proxima_accion: 'Primer contacto por WhatsApp', proxima_fecha: new Date().toISOString().slice(0, 10),
   };
-  if (lead.nombre.length < 2 || !/^\+569\d{8}$/.test(lead.telefono) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lead.email)) {
-    return json(res, 400, { ok: false, error: 'datos' });
-  }
-  Object.assign(lead, score(lead));
-  let guardado = false;
-  try { await saveLead(lead); guardado = true; } catch (e) { console.error('LEAD_NO_GUARDADO', e.message, JSON.stringify(lead)); }
-  const avisos = await notifyAll(lead);
-  if (avisos.whatsapp === 'ok') lead.historial.push({ t: new Date().toISOString(), tipo: 'whatsapp', txt: 'Brochure enviado automáticamente por WhatsApp' });
-  lead.avisos = avisos;
-  if (guardado) await saveLead(lead).catch(() => {});
-  console.log('LEAD', lead.id, lead.temperatura, JSON.stringify(avisos));
-  return json(res, 200, { ok: true, id: lead.id, guardado, temperatura: lead.temperatura, whatsapp_enviado: avisos.whatsapp === 'ok' });
+  if (data.nombre.length < 2 || (!externo && !/^\+569\d{8}$/.test(normTel(data.telefono))) || (!externo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.email || ''))) return json(res, 400, { ok: false, error: 'datos' });
+  if (externo && !normTel(data.telefono) && !data.email) return json(res, 400, { ok: false, error: 'Falta teléfono o email' });
+
+  let lead, nuevo = false, guardado = false, fx = [];
+  try {
+    const r = await tx(db => { fx = []; const r = upsertLead(db, data, { canal, txt: externo ? `Ingresó por ${CANALES[canal]} (integración)` : 'Ingresó por la landing "Agenda tu visita"' }); if (r.nuevo) fx = fire(db, r.lead, 'lead_nuevo'); return r; });
+    lead = r.lead; nuevo = r.nuevo; guardado = true;
+  } catch (e) { console.error('LEAD_NO_GUARDADO', e.message, JSON.stringify(data)); lead = { ...data, id: 'sin-guardar', canal, temperatura: '', puntaje: 0 }; }
+
+  const avisos = {};
+  const tareas = [
+    toSheets(lead).then(v => (avisos.sheets = v)),
+    toChat(chatLead(lead)).then(v => (avisos.chat = v)),
+    process.env.NOTIFY_EMAIL ? sendEmail({ to: process.env.NOTIFY_EMAIL, subject: `${nuevo ? 'Nuevo lead' : 'Lead que vuelve'} (${lead.temperatura}) · ${lead.nombre}`, text: resumen(lead) }).then(v => (avisos.email = v)) : Promise.resolve((avisos.email = 'off')),
+  ];
+  await Promise.allSettled(tareas);
+  const logs = fx.length ? await runFx(fx) : [];
+  if (guardado && logs.length) await tx(db => { applyFxLog(db, logs); return true; }).catch(() => {});
+  console.log('LEAD', lead.id, canal, nuevo ? 'nuevo' : 'existente', lead.temperatura, JSON.stringify(avisos));
+  return json(res, 200, { ok: true, id: lead.id, guardado, nuevo, temperatura: lead.temperatura, whatsapp_enviado: logs.some(x => x.tipo === 'whatsapp') });
 }
