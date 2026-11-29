@@ -52,16 +52,37 @@
   const sellers = () => S.users.filter(u => u.activo);
 
   // ---------- sesión ----------
-  function showLogin() {
-    $('#app').hidden = true; $('#login').hidden = false;
-    api('setup_status').then(r => { $('#lf').hidden = !!r.setup; $('#sf').hidden = !r.setup; }).catch(() => {});
+  // ---------- firma: creado por Eduardo Ríos ----------
+  let AUTOR = { nombre: 'Eduardo Ríos', lema: 'Sistema de crecimiento inmobiliario', instagram: '' };
+  const igUrl = () => AUTOR.instagram ? 'https://www.instagram.com/' + encodeURIComponent(AUTOR.instagram) + '/' : '';
+  const igLink = (txt, cls) => igUrl() ? '<a class="' + (cls || 'ig') + '" href="' + igUrl() + '" target="_blank" rel="noopener">' + txt + '</a>' : '';
+  const IG_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.3" cy="6.7" r="1.2" fill="currentColor"/></svg>';
+  function firma() {
+    const h = 'Creado por <b>' + esc(AUTOR.nombre) + '</b> · ' + esc(AUTOR.lema) + (AUTOR.instagram ? ' · ' + igLink(IG_SVG + ' @' + esc(AUTOR.instagram)) : '');
+    if ($('#autorFoot')) $('#autorFoot').innerHTML = h;
+    if ($('#autorLogin')) $('#autorLogin').innerHTML = h;
   }
+  function despedida() {
+    $('#app').hidden = true; $('#login').hidden = false; $('#lf').hidden = true; $('#sf').hidden = true;
+    const b = $('#bye'); b.hidden = false;
+    b.innerHTML = '<img src="/img/general/logo-white.png" alt="Mesetas Changanal"><h1>¡Buen trabajo hoy!</h1>' +
+      '<p>Cada llamada y cada visita acercan a una familia a vivir frente al mar.</p>' +
+      '<div class="byeautor"><small>Este CRM es parte del</small><b>' + esc(AUTOR.lema) + '</b><span>creado por ' + esc(AUTOR.nombre) + '</span></div>' +
+      (AUTOR.instagram ? '<a class="btn igbtn" href="' + igUrl() + '" target="_blank" rel="noopener">' + IG_SVG + ' Sigue a ' + esc(AUTOR.nombre.split(' ')[0]) + ' en Instagram</a><p class="lnote">Ideas, ventas y proyectos inmobiliarios. Un like ayuda mucho 🙌</p>' : '') +
+      '<button type="button" class="lnk" id="byeIn">Volver a entrar</button>';
+    $('#byeIn').onclick = () => { b.hidden = true; showLogin(); };
+  }
+  function showLogin() {
+    $('#app').hidden = true; $('#login').hidden = false; $('#bye').hidden = true;
+    api('setup_status').then(r => { $('#lf').hidden = !!r.setup; $('#sf').hidden = !r.setup; if (r.autor) { AUTOR = r.autor; firma(); } }).catch(() => {});
+  }
+  firma();
   $('#lf').onsubmit = e => { e.preventDefault(); $('#lerr').textContent = ''; const f = e.target; api('login', { email: f.email.value, password: f.password.value }).then(r => r.ok ? boot() : ($('#lerr').textContent = r.error || 'No se pudo entrar')); };
   $('#sf').onsubmit = e => { e.preventDefault(); $('#serr').textContent = ''; api('setup', Object.fromEntries(new FormData(e.target))).then(r => r.ok ? boot() : ($('#serr').textContent = r.error || 'No se pudo crear')); };
   function boot() {
     api('boot').then(r => {
       if (!r.ok) return showLogin();
-      S = r; $('#login').hidden = true; $('#app').hidden = false;
+      S = r; $('#login').hidden = true; $('#app').hidden = false; if (r.config && r.config.autor) { AUTOR = r.config.autor; firma(); }
       buildNav(); route(); if (r.migrados && !ls.get('migr')) { toast(r.migrados + ' leads del CRM anterior quedaron cargados'); ls.set('migr', 1); }
     }).catch(() => {});
   }
@@ -81,7 +102,7 @@
     const t = today(), mine = S.leads.reduce((n, l) => n + openT(l).filter(x => x.asignado === S.me.id && (x.fecha <= t || x.atrasos)).length, 0);
     $('#nav').innerHTML = VIEWS.filter(v => !v[2] || v[2]()).map(v => '<a href="#/' + v[0] + '" data-v="' + v[0] + '" class="' + (v[0] === view ? 'on' : '') + '">' + ico(v[0]) + '<span>' + v[1] + '</span>' + (v[0] === 'tareas' && mine ? '<b class="badge">' + mine + '</b>' : '') + '</a>').join('');
     $('#meBox').innerHTML = '<span class="av">' + initials(S.me.nombre) + '</span><div><b>' + esc(S.me.nombre) + '</b><small>' + esc(S.roles[S.me.rol].n) + '</small></div><button class="lnk" id="out" title="Salir">Salir</button>';
-    $('#out').onclick = () => api('logout', {}).then(() => { S = null; showLogin(); });
+    $('#out').onclick = () => api('logout', {}).then(() => { S = null; despedida(); });
     if (!APP_INST) $('#nav').insertAdjacentHTML('beforeend', '<a href="#" id="binst" class="inst"><span class="ico">📲</span><span>Instalar en tu celular</span></a>');
     if ($('#binst')) $('#binst').onclick = e => { e.preventDefault(); $('#side').classList.remove('open'); instalarModal(); };
   }
@@ -572,6 +593,7 @@
     let h = '<div class="tools">' + seg('ctab', tabs, tab) + '</div>';
     const save = (key, value, msg) => api('config_save', { key, value }).then(r => { if (r.ok) { S.config = r.config; toast(msg || 'Guardado'); closeModal(); render(); } else toast(r.error || 'Error'); });
     if (tab === 'cuenta') h += '<div class="card narrow"><h3>Mi cuenta</h3><p>' + esc(S.me.nombre) + ' · ' + esc(S.me.email) + ' · ' + esc(S.roles[S.me.rol].n) + '</p><p class="hint">' + esc(S.roles[S.me.rol].d) + '</p><form id="pwf" class="f1"><label>Contraseña actual<input type="password" name="actual" required></label><label>Nueva contraseña (mín. 8)<input type="password" name="nueva" minlength="8" required></label><button class="btn sm">Cambiar contraseña</button></form></div>';
+    if (tab === 'cuenta' && can('config')) { const A = S.config.autor || AUTOR; h += '<div class="card narrow" style="margin-top:16px"><h3>Firma del CRM</h3><p class="hint">Aparece en la entrada, al pie de cada pantalla y al cerrar sesión, con la invitación a seguirte en Instagram.</p><form id="autf" class="f1"><label>Nombre<input name="nombre" value="' + esc(A.nombre) + '"></label><label>Lema<input name="lema" value="' + esc(A.lema) + '"></label><label>Instagram (usuario, sin @)<input name="instagram" value="' + esc(A.instagram || '') + '" placeholder="tu_usuario"></label><button class="btn sm">Guardar firma</button></form></div>'; }
     if (tab === 'usuarios') h += '<div class="card"><h3>Usuarios <button class="btn sm" id="unew">+ Usuario</button></h3><div class="tablewrap"><table class="tbl"><thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>WhatsApp</th><th>Estado</th><th>Leads activos</th><th>Último ingreso</th></tr></thead><tbody>' +
       S.users.map(u => '<tr data-user="' + u.id + '"><td><span class="av sm">' + initials(u.nombre) + '</span> ' + esc(u.nombre) + '</td><td>' + esc(u.email) + '</td><td>' + esc(S.roles[u.rol].n) + '</td><td>' + esc(u.telefono || '—') + '</td><td>' + (u.activo ? 'Activo' : '<span class="red">Inactivo</span>') + '</td><td>' + S.leads.filter(l => l.responsable_id === u.id && activo(l)).length + '</td><td>' + fdate(u.ultimo) + '</td></tr>').join('') + '</tbody></table></div></div>' +
       '<div class="card" style="margin-top:16px"><h3>Qué puede hacer cada rol</h3><div class="tablewrap"><table class="tbl perm"><thead><tr><th>Rol</th><th>Ve</th><th>Puede</th></tr></thead><tbody>' + Object.keys(S.roles).map(k => '<tr><td><b>' + S.roles[k].n + '</b></td><td>' + (S.roles[k].p.indexOf('*') > -1 || S.roles[k].p.indexOf('ver_todo') > -1 ? 'Todos los leads' : 'Solo sus leads') + '</td><td>' + esc(S.roles[k].d) + '</td></tr>').join('') + '</tbody></table></div></div>';
@@ -583,6 +605,7 @@
     if (tab === 'asignacion') { const R = S.config.asignacion.roles || []; h += '<div class="card narrow"><h3>Asignación automática</h3><p class="hint">La regla «Lead nuevo» reparte los leads por turno entre los usuarios activos de estos roles:</p><form id="af">' + Object.keys(S.roles).map(k => '<label class="chkl"><input type="checkbox" name="roles" value="' + k + '"' + (R.indexOf(k) > -1 ? ' checked' : '') + '> ' + S.roles[k].n + ' (' + S.users.filter(u => u.rol === k && u.activo).length + ')</label>').join('') + '<button class="btn sm">Guardar</button></form></div>'; }
     if (tab === 'integraciones') h += '<div class="card"><h3>Integraciones</h3>' + integBox() + '<h4>Entradas de leads</h4><ul class="mini"><li><span>Formulario web (landing)</span><small><code>/api/lead</code> · activo</small></li><li><span>Formularios de Meta (Lead Ads)</span><small>Webhook <code>' + location.origin + '/api/hook?a=meta</code> · ' + (S.integraciones.meta_leads ? 'activo' : 'falta META_PAGE_TOKEN y META_VERIFY_TOKEN') + '</small></li><li><span>WhatsApp entrante</span><small>Webhook <code>' + location.origin + '/api/hook?a=wa</code> · ' + (S.integraciones.whatsapp ? 'activo' : 'requiere la API de WhatsApp Business') + '</small></li><li><span>Zapier, Make, portales</span><small><code>POST ' + location.origin + '/api/lead?fuente=externo</code> con cabecera x-api-key · ' + (S.integraciones.ingest ? 'activo' : 'falta INGEST_KEY') + '</small></li><li><span>Importar CSV</span><small>Contactos › Importar CSV · activo</small></li><li><span>Presencial y teléfono</span><small>Botón «+ Lead» · activo</small></li></ul><p class="hint">Los pasos para cada llave están en docs/crm.md del repositorio.</p>' + (S.integraciones.email ? '<button class="btn sm line" id="tmail">Enviarme un correo de prueba</button>' : '') + '</div>';
     m.innerHTML = h; bindSeg(m);
+    const autf = $('#autf'); if (autf) autf.onsubmit = e => { e.preventDefault(); api('config_save', { key: 'autor', value: Object.fromEntries(new FormData(autf)) }).then(r => { if (r.ok) { S.config = r.config; AUTOR = r.config.autor; firma(); toast('Firma guardada'); } else toast(r.error || 'Error'); }); };
     const pwf = $('#pwf'); if (pwf) pwf.onsubmit = e => { e.preventDefault(); api('my_password', Object.fromEntries(new FormData(pwf))).then(r => { toast(r.ok ? 'Contraseña cambiada' : r.error); if (r.ok) pwf.reset(); }); };
     if ($('#unew')) $('#unew').onclick = () => userModal();
     $$('[data-user]', m).forEach(tr => tr.onclick = () => userModal(S.users.find(u => u.id === tr.dataset.user)));

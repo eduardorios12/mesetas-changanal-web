@@ -174,6 +174,7 @@ function upgrade(d) {
   }
   c.campanas = c.campanas || [];
   c.asignacion = c.asignacion || { roles: ['vendedor'], ultimo: '' };
+  c.autor = { nombre: 'Eduardo Ríos', lema: 'Sistema de crecimiento inmobiliario', instagram: '', ...(c.autor || {}) };
   c.empresa = { email: 'ventas@changanal.cl', wa: '+56 9 2376 8485', ejecutivo: 'Mauricio Vega', ...(c.empresa || {}) };
   c.motivos = c.motivos || ['Precio', 'Financiamiento', 'Ubicación / distancia', 'Compró en otro proyecto', 'No responde', 'Solo cotizaba', 'Otro'];
   return d;
