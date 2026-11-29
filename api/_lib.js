@@ -10,6 +10,9 @@ export function newId(p = '') {
   const d = new Date(); const z = n => String(n).padStart(2, '0');
   return `${p}${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${crypto.randomBytes(4).toString('hex')}`;
 }
+// Brochure personal (api/brochure.js): link firmado por lead, para WhatsApp, correo y plantillas.
+export const brochureKey = id => crypto.createHmac('sha256', process.env.CRM_SECRET || process.env.CRM_PASSWORD || 'chg').update('br:' + id).digest('hex').slice(0, 16);
+export const brochureUrl = l => (l && l.id && l.id !== 'sin-guardar' ? `${BASE()}/api/brochure?id=${l.id}&k=${brochureKey(l.id)}` : BASE() + '/brochure/mesetas-changanal-brochure.pdf');
 export const rid = (n = 6) => crypto.randomBytes(n).toString('hex');
 
 // ---------- calificación ----------
@@ -122,7 +125,7 @@ export async function sendWhatsAppText(tel, text) {
 export async function sendBrochure(l) {
   return sendWhatsAppTemplate(l.telefono, {
     template: process.env.WHATSAPP_TEMPLATE || 'brochure_changanal', params: [(l.nombre || '').split(' ')[0] || 'hola'],
-    doc: { link: process.env.BROCHURE_URL || BASE() + '/brochure/mesetas-changanal-brochure.pdf', filename: 'Mesetas-Changanal-brochure.pdf' },
+    doc: { link: process.env.BROCHURE_URL || brochureUrl(l), filename: `Mesetas-Changanal-${((l.nombre || '').split(' ')[0] || 'brochure').normalize('NFD').replace(/[^\w-]/g, '')}.pdf` },
   });
 }
 
