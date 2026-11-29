@@ -39,9 +39,9 @@ const RAZONES = {
 const PAGO_T = {
   contado: 'Al contado puedes reservar tu sitio apenas lo elijas. En la visita te mostramos la lista de precios vigente de cada uno de los 5.',
   credito_hipotecario: 'Con crédito hipotecario te orientamos con los antecedentes del sitio que pide el banco y coordinamos contigo los plazos de la compra.',
-  financiamiento_directo: 'Con pie más cuotas directo con el proyecto: revisamos contigo el pie y las cuotas según tu caso.',
+  financiamiento_directo: 'Con un pie de 20% y el saldo en cuotas con crédito directo del proyecto, flexible según tu caso. En la visita revisamos contigo el plan de cuotas.',
   venta_propiedad: 'Si vas a financiar con la venta de otra propiedad, conversemos los plazos para que calcen con tu venta.',
-  no_se: 'Te asesoramos sin compromiso: contado, crédito hipotecario o pie más cuotas. Elegimos juntos la alternativa que te acomode.',
+  no_se: 'Te asesoramos sin compromiso: contado, crédito hipotecario o un pie de 20% más cuotas con crédito directo. Elegimos juntos la alternativa que te acomode.',
 };
 const PRES_T = {
   hasta_60: 'Los sitios parten desde $58 millones, así que hay una alternativa cerca de tu presupuesto.',

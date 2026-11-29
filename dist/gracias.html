@@ -50,7 +50,7 @@
   var n=(L.nombre||new URLSearchParams(location.search).get('n')||'').trim().split(' ')[0];
   if(n){document.getElementById('t-h1').innerHTML='¡Gracias, '+n.replace(/[<>&"]/g,'')+'! Tu visita a <em>Changanal</em> está en camino'}
   var U={vivir:'vivir todo el año',segunda_vivienda:'segunda vivienda',inversion:'inversión'},
-      P={contado:'contado',credito_hipotecario:'crédito hipotecario',financiamiento_directo:'pie + cuotas',venta_propiedad:'venta de otra propiedad',no_se:'aún por definir'},
+      P={contado:'contado',credito_hipotecario:'crédito hipotecario',financiamiento_directo:'pie de 20% + cuotas',venta_propiedad:'venta de otra propiedad',no_se:'aún por definir'},
       V={este_fin_de_semana:'este fin de semana',proxima_semana:'la próxima semana',este_mes:'durante este mes',videollamada:'por videollamada primero'};
   var msg='Hola, soy '+(L.nombre||n||'')+'. Acabo de dejar mis datos en la web de Mesetas Changanal'+(L.uso?' (busco '+U[L.uso]+', pago: '+(P[L.pago]||'')+')':'')+'. ¿Me envían el brochure y coordinamos la visita'+(L.visita?' '+V[L.visita]:'')+'?'+(L.id?' Ref: '+L.id.slice(-6).toUpperCase():'');
   document.getElementById('wa').href='https://wa.me/'+(window.CHG?CHG.WA:'56923768485')+'?text='+encodeURIComponent(msg);

@@ -45,7 +45,7 @@
       o: [['0-3', 'Ahora, en los próximos 3 meses'], ['3-6', 'En 3 a 6 meses'], ['6-12', 'En 6 a 12 meses'], ['explorando', 'Solo estoy mirando por ahora']], next: 'pago' },
     pago: { t: 'choice', img: 'laguna-1400.webp', key: 'pago',
       q: function () { return '¿Cómo te imaginas pagándolo?'; }, sub: 'Sin compromiso: es para prepararte la mejor alternativa.',
-      o: [['contado', 'Contado'], ['credito_hipotecario', 'Crédito hipotecario'], ['financiamiento_directo', 'Pie + cuotas (financiamiento directo)'], ['venta_propiedad', 'Con la venta de otra propiedad'], ['no_se', 'Aún no lo sé, quiero asesoría']], next: 'presupuesto' },
+      o: [['contado', 'Contado'], ['credito_hipotecario', 'Crédito hipotecario'], ['financiamiento_directo', 'Pie de 20% + cuotas (crédito directo)'], ['venta_propiedad', 'Con la venta de otra propiedad'], ['no_se', 'Aún no lo sé, quiero asesoría']], next: 'presupuesto' },
     presupuesto: { t: 'choice', img: 'terraza-1600.webp', key: 'presupuesto',
       q: function () { return '¿Qué presupuesto tienes en mente?'; }, sub: 'Es referencial, nos ayuda a mostrarte los sitios que te calzan.',
       o: [['hasta_60', 'Hasta $60 millones'], ['60_80', 'Entre $60 y $80 millones'], ['mas_80', 'Más de $80 millones'], ['por_definir', 'Por definir']], next: 'whatsapp' },
@@ -91,7 +91,7 @@
       : d.plazo === 'explorando'
       ? { img: 'laguna-1400.webp', k: 'Sin apuro', h: 'Mira el brochure con calma', p: 'Te lo enviamos al terminar: los últimos sitios, qué incluye cada uno y cómo es la visita.', li: [[IC.doc, 'Brochure de 8 páginas']] }
       : { img: 'biotopo-1600.webp', k: 'Planificar con tiempo', h: 'Quedan pocos sitios', p: 'Cada etapa anterior se vendió antes de lo previsto. Conocerlos ahora te da más opciones para elegir.' };
-    if (c === 'presupuesto') return { img: 'laguna-1400.webp', k: 'Formas de pago', h: { contado: 'Al contado', credito_hipotecario: 'Con crédito hipotecario', financiamiento_directo: 'Con pie más cuotas', venta_propiedad: 'Vendiendo otra propiedad' }[d.pago] || 'Te asesoramos', p: 'En la visita revisamos contigo la alternativa que mejor te acomode, sin compromiso.', li: [[IC.key, 'Sitios desde $58 millones'], [IC.hex, 'Desde 5.000 m²']] };
+    if (c === 'presupuesto') return { img: 'laguna-1400.webp', k: 'Formas de pago', h: { contado: 'Al contado', credito_hipotecario: 'Con crédito hipotecario', financiamiento_directo: 'Pie de 20% más cuotas', venta_propiedad: 'Vendiendo otra propiedad' }[d.pago] || 'Te asesoramos', p: 'En la visita revisamos contigo la alternativa que mejor te acomode, sin compromiso.', li: [[IC.key, 'Sitios desde $58 millones'], [IC.hex, 'Desde 5.000 m²']] };
     if (c === 'whatsapp') return { img: 'capsula-atardecer-1600.webp', k: 'Lo que te enviamos', h: 'El brochure de Changanal', p: 'Los últimos 5 sitios, el proyecto, qué incluye y cómo es la visita. Directo a tu WhatsApp.', li: [[IC.doc, 'PDF de 8 páginas'], [IC.cal, 'Te contactamos para agendar']] };
     if (c === 'email') return { img: 'jardin-vertical-1400.webp', k: 'Comunidad', h: 'Vecinos que ya viven Changanal', p: 'Familias que se organizan para cuidar su entorno, con caminatas al humedal y limpiezas de Playa Grande.' };
     return { img: 'bahia-sat-1200.webp', k: 'Cómo es tu visita', h: 'Recorres los 5 sitios con nosotros', p: 'Te esperamos en la sala de ventas, km 6 camino a Puerto Aldea desde Tongoy. Si estás lejos, partimos con una videollamada.', li: [[IC.pin, 'Sala de ventas en el proyecto'], [IC.cal, 'Día y hora a tu elección']] };
