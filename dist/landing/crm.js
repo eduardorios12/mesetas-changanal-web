@@ -652,27 +652,66 @@
       : ['¿A quién llamo primero hoy?', 'Dame un guion para la primera llamada', '¿Cómo respondo "lo voy a pensar"?', 'Mensaje para pedir un referido'];
     box.innerHTML = '<div class="chat"><div class="chatlog"></div>' +
       (S.integraciones.ia ? '<div class="chips csug">' + sug.map(x => '<button type="button" class="chip">' + esc(x) + '</button>').join('') + '</div>' +
-        '<form class="chatf"><textarea name="q" rows="2" placeholder="Pregúntale al asistente' + (l ? ' sobre ' + first : '') + '…"></textarea><button class="btn ai">Enviar</button></form>'
+        '<form class="chatf"><textarea name="q" rows="2" placeholder="Pregúntale al asistente' + (l ? ' sobre ' + first : '') + '… o toca 🎙 y habla"></textarea><button type="button" class="btn line mic" title="Hablar">🎙</button><button class="btn ai">Enviar</button></form>' +
+        '<label class="chkl voz"><input type="checkbox"' + (VOZ.on() ? ' checked' : '') + '> 🔊 Leer las respuestas en voz alta</label>'
         : '<p class="hint">El chat con IA se activa con la llave ANTHROPIC_API_KEY en Vercel (ver docs/asistente-ventas.md).</p>') + '</div>';
     const log = $('.chatlog', box), f = $('.chatf', box);
     const paint = () => {
-      log.innerHTML = H.map(m => '<div class="cm ' + m.role + (m.wait ? ' thinking' : '') + '">' + (m.role === 'assistant' ? md(m.content) : esc(m.content)) + '</div>').join('') ||
+      log.innerHTML = H.map((m, i) => '<div class="cm ' + m.role + (m.wait ? ' thinking' : '') + '">' + (m.role === 'assistant' ? md(m.content) + (m.wait || m.err || !VOZ.ok ? '' : '<button type="button" class="oir" data-i="' + i + '" title="Escuchar">🔊 Escuchar</button>') : esc(m.content)) + '</div>').join('') ||
         '<p class="hint">' + (l ? 'Conozco la ficha de ' + esc(l.nombre) + ': respuestas del formulario, tareas, notas, historial y cotizaciones.' : (pteam() ? 'Conozco los leads del equipo' : 'Conozco tus leads') + ' en Contactos (nombre, teléfono, email, etapa, tareas y visitas), el manual de ventas, los sitios y las condiciones de pago.') + '</p>';
-      bindCopy(log); log.scrollTop = log.scrollHeight;
+      bindCopy(log); $$('.oir', log).forEach(b => b.onclick = () => VOZ.decir(H[+b.dataset.i].content, true)); log.scrollTop = log.scrollHeight;
     };
     paint(); if (!f) return;
+    const vz = $('.voz input', box); vz.onchange = () => { VOZ.set(vz.checked); if (vz.checked) VOZ.unlock(); else VOZ.callar(); };
+    VOZ.mic($('.mic', box), f.q, txt => send(txt));
     const send = q => {
-      q = (q || '').trim(); if (!q || f.querySelector('button').disabled) return;
+      q = (q || '').trim(); if (!q || $('button.ai', f).disabled) return;
+      VOZ.callar(); if (VOZ.on()) VOZ.unlock();
       const hist = H.filter(m => !m.err).map(m => ({ role: m.role, content: m.content }));
       H.push({ role: 'user', content: q }); const ans = { role: 'assistant', content: 'Pensando…', wait: true }; H.push(ans); paint();
-      f.q.value = ''; f.querySelector('button').disabled = true;
-      const end = (txt, err) => { ans.content = txt; ans.wait = false; if (err) { ans.err = true; H[H.length - 2].err = true; } f.querySelector('button').disabled = false; paint(); };
+      f.q.value = ''; $('button.ai', f).disabled = true;
+      const end = (txt, err) => { ans.content = txt; ans.wait = false; if (err) { ans.err = true; H[H.length - 2].err = true; } $('button.ai', f).disabled = false; paint(); if (!err && VOZ.on()) VOZ.decir(txt); };
       api('coach_ask', { pregunta: q, lead_id: l ? l.id : '', hist, equipo: pteam() }).then(r => r.ok ? end(r.txt) : end('⚠️ ' + (r.error || 'No se pudo responder'), true)).catch(() => end('⚠️ Sin conexión', true));
     };
     f.onsubmit = e => { e.preventDefault(); send(f.q.value); };
     f.q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 700) { e.preventDefault(); send(f.q.value); } });
     $$('.csug .chip', box).forEach(c => c.onclick = () => send(c.textContent));
   }
+  // Voz: dictado con el reconocimiento del navegador (Safari iPhone y Chrome) y lectura con la síntesis del sistema. Sin costo.
+  const VOZ = (() => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition, syn = window.speechSynthesis;
+    const K = 'chg_voz', get = () => { try { return localStorage.getItem(K) === '1'; } catch (e) { return false; } };
+    let rec = null, voz = null;
+    const pick = () => { if (!syn) return null; const vs = syn.getVoices().filter(v => /^es/i.test(v.lang)); return vs.find(v => /es[-_]CL/i.test(v.lang)) || vs.find(v => /es[-_](419|US|MX|AR|CO)/i.test(v.lang)) || vs.find(v => /es[-_]ES/i.test(v.lang)) || vs[0] || null; };
+    if (syn) { voz = pick(); syn.onvoiceschanged = () => { voz = pick(); }; }
+    const plano = t => String(t || '').split('\n').map(x => x.replace(/^\s*#+\s*/, '').replace(/^\s*>\s?/, 'Mensaje: ').replace(/^\s*[-•*]\s+/, '').replace(/\*\*|`|\*/g, '').replace(/https?:\/\/\S+/g, 'el enlace')).filter(x => x.trim()).map(x => /[.!?:]$/.test(x.trim()) ? x.trim() : x.trim() + '.').join(' ');
+    const callar = () => { if (syn) syn.cancel(); };
+    const decir = (t, forzar) => {
+      if (!syn || (!forzar && !get())) return; callar();
+      // Trozos cortos: Safari corta los textos largos.
+      (plano(t).match(/[^.!?]+[.!?]*/g) || []).reduce((acc, f) => { if (acc.length && (acc[acc.length - 1] + f).length < 220) acc[acc.length - 1] += f; else acc.push(f); return acc; }, []).forEach(f => {
+        const u = new SpeechSynthesisUtterance(f.trim()); u.lang = voz ? voz.lang : 'es-CL'; if (voz) u.voice = voz; u.rate = 1.02; syn.speak(u);
+      });
+    };
+    // El iPhone solo deja hablar después de un toque: se "desbloquea" con un enunciado mudo dentro del gesto.
+    const unlock = () => { if (syn && !syn.speaking) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; syn.speak(u); } };
+    const mic = (btn, ta, enviar) => {
+      if (!btn) return;
+      if (!SR) { btn.onclick = () => toast('Este navegador no permite dictar aquí. En el iPhone usa el micrófono del teclado.', 5000); return; }
+      btn.onclick = () => {
+        if (rec) { rec.stop(); return; }
+        callar(); if (get()) unlock();
+        rec = new SR(); rec.lang = 'es-CL'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+        const base = ta.value ? ta.value.trim() + ' ' : '', ph = ta.placeholder; let fin = '';
+        rec.onresult = e => { let tmp = ''; fin = ''; for (let i = 0; i < e.results.length; i++) { if (e.results[i].isFinal) fin += e.results[i][0].transcript; else tmp += e.results[i][0].transcript; } ta.value = base + fin + tmp; };
+        rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Permite el micrófono para este sitio (en el iPhone: Ajustes › Safari › Micrófono).', 6000); else if (e.error !== 'no-speech' && e.error !== 'aborted') toast('No te escuché bien, intenta otra vez'); };
+        rec.onend = () => { btn.classList.remove('rec'); btn.textContent = '🎙'; ta.placeholder = ph; rec = null; const q = ta.value.trim(); if (fin.trim() && q) enviar(q); };
+        btn.classList.add('rec'); btn.textContent = '■'; ta.value = base; ta.placeholder = 'Te escucho…';
+        try { rec.start(); } catch (e) { btn.classList.remove('rec'); btn.textContent = '🎙'; ta.placeholder = ph; rec = null; }
+      };
+    };
+    return { ok: !!syn, on: get, set: v => { try { localStorage.setItem(K, v ? '1' : '0'); } catch (e) {} }, decir, callar, unlock, mic };
+  })();
   function chatModal(l) { const b = modal('<h2>✦ Asistente · ' + esc(l.nombre) + '</h2><div class="cbox"></div>', true); chatUI($('.cbox', b), l); }
   const MANUAL = [
     ['Datos de contacto', 'El asistente lee primero el nombre, teléfono y email de cada cliente en Contactos y da la pauta con ellos: "Llama a Eduardo al +56 9 …". Si falta el teléfono propone email, y avisa qué dato falta.'],
