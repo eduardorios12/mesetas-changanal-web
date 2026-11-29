@@ -85,27 +85,55 @@
     });
   }
 
-  // ---- Video bajo demanda ----
-  var vb = document.getElementById('vbox');
-  if (vb) vb.addEventListener('click', function () {
-    if (vb.querySelector('video')) return;
-    vb.innerHTML = '<video controls autoplay playsinline poster="/img/landing/video/poster.jpg"><source src="/img/landing/video/por-que-changanal.mp4" type="video/mp4"></video>';
+  // ---- Video en ventana (no ocupa espacio en la página) ----
+  var vm = document.getElementById('vm');
+  function closeVideo() { if (!vm) return; vm.hidden = true; var v = vm.querySelector('video'); if (v) v.remove(); }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-video]'); if (!a || !vm) return; e.preventDefault();
+    vm.hidden = false;
+    vm.querySelector('.vm-box').insertAdjacentHTML('beforeend', '<video controls autoplay playsinline poster="/img/landing/video/poster.jpg"><source src="/img/landing/video/por-que-changanal.mp4" type="video/mp4"></video>');
     track('video_play');
   });
+  if (vm) vm.addEventListener('click', function (e) { if (e.target === vm || e.target.closest('.xm-x')) closeVideo(); });
 
   // ---- Galería ----
   var lb = document.getElementById('lb');
   if (lb) {
     var li = lb.querySelector('img');
-    document.querySelectorAll('.gal img').forEach(function (im) { im.addEventListener('click', function () { li.src = im.dataset.full || im.src; li.alt = im.alt; lb.classList.add('on'); }); });
+    document.querySelectorAll('.gal img,.gal4 img').forEach(function (im) { im.addEventListener('click', function () { li.src = im.dataset.full || im.src; li.alt = im.alt; lb.classList.add('on'); }); });
     lb.addEventListener('click', function (e) { if (e.target !== li) lb.classList.remove('on'); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') lb.classList.remove('on'); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { lb.classList.remove('on'); closeVideo(); hideExit(); } });
   }
 
-  // ---- Barra fija en móvil: aparece al pasar el bloque principal ----
-  var mbar = document.getElementById('mbar'), top = document.querySelector('.hero2');
-  if (mbar && top && 'IntersectionObserver' in window) {
+  // ---- CTA que acompaña: barra fija (escritorio) y barra inferior (móvil) al pasar el bloque principal ----
+  var mbar = document.getElementById('mbar'), sbar = document.getElementById('sbar'), cta = document.querySelector('.hero2 .h2-cta');
+  if (cta && 'IntersectionObserver' in window) {
     document.body.classList.add('has-mbar');
-    new IntersectionObserver(function (es) { es.forEach(function (x) { mbar.classList.toggle('on', !x.isIntersecting); }); }, { threshold: 0 }).observe(top.querySelector('.h2-cta'));
+    new IntersectionObserver(function (es) { es.forEach(function (x) { var on = !x.isIntersecting && x.boundingClientRect.top < 0; mbar && mbar.classList.toggle('on', on); sbar && sbar.classList.toggle('on', on); }); }, { threshold: 0 }).observe(cta);
+  }
+
+  // ---- Intención de salida: una vez por sesión, nunca con el formulario abierto ----
+  var xm = document.getElementById('xm'), armed = false, t0 = Date.now();
+  function seen() { try { return sessionStorage.getItem('chg_exit') === '1'; } catch (e) { return armed; } }
+  function showExit(why) {
+    if (!xm || seen() || document.body.classList.contains('tf-open') || Date.now() - t0 < 5000) return;
+    armed = true; try { sessionStorage.setItem('chg_exit', '1'); } catch (e) {}
+    xm.hidden = false; track('salida_popup', { motivo: why });
+  }
+  function hideExit() { if (xm) xm.hidden = true; }
+  window.hideExit = hideExit;
+  if (xm) {
+    xm.addEventListener('click', function (e) { if (e.target === xm || e.target.closest('.xm-x') || e.target.closest('[data-open-tf]') || e.target.closest('[data-wa]')) hideExit(); });
+    // escritorio: el mouse sale por arriba (hacia las pestañas o el botón de cerrar)
+    document.addEventListener('mouseout', function (e) { if (!e.relatedTarget && e.clientY <= 0) showExit('mouse'); });
+    // móvil: subida rápida después de haber recorrido la página (gesto típico antes de salir)
+    var lastY = scrollY, lastT = Date.now(), maxY = 0;
+    addEventListener('scroll', function () {
+      var y = scrollY, t = Date.now(); maxY = Math.max(maxY, y);
+      if (innerWidth <= 900 && maxY > innerHeight * 1.5 && lastY - y > 160 && t - lastT < 300) showExit('scroll');
+      lastY = y; lastT = t;
+    }, { passive: true });
+    // al volver a la pestaña después de irse un rato
+    var hid = 0; document.addEventListener('visibilitychange', function () { if (document.hidden) hid = Date.now(); else if (hid && Date.now() - hid > 15000) showExit('volvio'); });
   }
 })();
