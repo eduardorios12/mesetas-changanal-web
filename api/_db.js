@@ -65,7 +65,7 @@ const SITIOS = [
   { id: '81-04', sector: 'Humedal', m2: 5117.90, uf: 2411, plano: 'p81', x: 69.5, y: 32.9 },
   { id: '81-05', sector: 'Humedal', m2: 5491.87, uf: 2459, plano: 'p81', x: 64.4, y: 56.4 },
 ].map(s => ({ ...s, estado: 'disponible' }));
-const PAGO = { uf: 41400, validez: 15, reserva: 50, dcto: 5, pieHip: 30, tasaHip: 4.5, aniosHip: 20, pieDir: 30, cuotasDir: 36, tasaDir: 0, borrador: true, dctoMaxVendedor: 5 };
+const PAGO = { uf: 41400, validez: 15, reserva: 50, dcto: 5, pieHip: 30, tasaHip: 4.5, aniosHip: 20, pieDir: 20, cuotasDir: 36, tasaDir: 0, borrador: true, dctoMaxVendedor: 5 };
 const PLANTILLAS = [
   { id: 'wa_bienvenida', canal: 'whatsapp', nombre: 'Primer contacto', texto: 'Hola {{nombre}}, te saluda {{vendedor}} de Mesetas Changanal. Recibimos tu interés en los últimos sitios frente a Playa Grande de Tongoy. Te dejo el brochure: {{brochure}} ¿Qué día te acomoda venir a conocerlos?' },
   { id: 'wa_confirmar', canal: 'whatsapp', nombre: 'Confirmar visita', texto: 'Hola {{nombre}}, te confirmo tu visita a Mesetas Changanal el {{fecha_visita}} a las {{hora_visita}}. Te esperamos en la sala de ventas, km 6 camino a Puerto Aldea desde Tongoy. Ubicación: {{mapa}}' },

@@ -1,7 +1,7 @@
 // Motor de automatizaciones: reglas (disparador + filtro + pasos con espera en días).
 // Los pasos sin espera se ejecutan al instante; los demás quedan en la cola del lead y los procesa tick()
 // (cron diario de Vercel y cada vez que alguien abre el CRM, como máximo cada 20 min).
-import { rid, today, addDays, BASE, CANALES, sendEmail, sendWhatsAppTemplate, toChat } from './_lib.js';
+import { rid, today, addDays, BASE, brochureUrl, CANALES, sendEmail, sendWhatsAppTemplate, toChat } from './_lib.js';
 import { hist, lastTouch, setEtapa, userName, ROLES } from './_db.js';
 import { reprogramar } from './_coach.js';
 
@@ -18,7 +18,7 @@ export function vars(db, l, extra = {}) {
   return {
     nombre: (l.nombre || '').split(' ')[0], nombre_completo: l.nombre || '', vendedor: v?.nombre || db.config.empresa.ejecutivo || 'el equipo',
     vendedor_tel: v?.telefono || db.config.empresa.wa, sitio: q?.sitio_id || l.sitio || '', hora_llamada: extra.llamada?.hora ? 'a las ' + extra.llamada.hora : '', fecha_llamada: fLarga(extra.llamada?.fecha), fecha_visita: fLarga(l.visita_fecha), hora_visita: l.visita_hora || '',
-    brochure: BASE() + '/brochure/mesetas-changanal-brochure.pdf', mapa: MAPS, link_cotizacion: q ? `${BASE()}/cotizacion?n=${q.id}&k=${q.token}` : '',
+    brochure: brochureUrl(l), mapa: MAPS, link_cotizacion: q ? `${BASE()}/cotizacion?n=${q.id}&k=${q.token}` : '',
   };
 }
 export const render = (txt, v) => String(txt || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => v[k] ?? '');
