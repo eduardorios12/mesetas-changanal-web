@@ -15,5 +15,17 @@
       "memory": 1024,
       "maxDuration": 20
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "landing-changanal-formulario.vercel.app"
+        }
+      ],
+      "destination": "/agenda-tu-visita"
+    }
+  ]
 }
