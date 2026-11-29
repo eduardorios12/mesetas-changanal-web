@@ -2,6 +2,7 @@
 import { ETAPAS, ETAPA_N, CANALES, LABEL, lbl, json, body, clean, qp, score, normTel, normMail, rid, today, addDays, INTEG, sendEmail, sendBrochure } from './_lib.js';
 import { load, tx, NOWRITE, ROLES, can, perms, canSee, canEdit, pubUser, hashPw, checkPw, checkMaster, sessionCookie, LOGOUT, sessionUser, hist, setEtapa, upsertLead, fixLead, userName } from './_db.js';
 import { fire, tick, runFx, applyFxLog, TRIGGERS, ACCIONES, vars, render } from './_auto.js';
+import { priorities, pautaDia, consejo, aiOn, MODEL } from './_coach.js';
 
 const LEAD_CAMPOS = ['visita_fecha', 'visita_hora', 'sitio', 'valor', 'motivo_perdida', 'nombre', 'telefono', 'email', 'rut', 'canal', 'campana', 'uso', 'plazo', 'pago', 'presupuesto', 'visita', 'comuna'];
 const ETQ = { visita_fecha: 'Fecha de visita', visita_hora: 'Hora de visita', sitio: 'Sitio de interés', valor: 'Valor', motivo_perdida: 'Motivo de pérdida', nombre: 'Nombre', telefono: 'Teléfono', email: 'Email', rut: 'RUT', canal: 'Canal', campana: 'Campaña', comuna: 'Comuna' };
@@ -138,7 +139,8 @@ export default async function handler(req, res) {
         if (d.tarea_done) {
           const t = l.tareas.find(x => x.id === d.tarea_done); if (t && !t.hecha) {
             t.hecha = true; t.hecha_t = now; t.hecha_por = me.id;
-            hist(l, t.tipo === 'whatsapp' ? 'whatsapp' : 'tarea', `${t.tipo === 'whatsapp' ? 'WhatsApp enviado' : 'Tarea hecha'}: ${t.txt}`, me.nombre);
+            if (d.tarea_nota) t.nota = clean(d.tarea_nota, 300);
+            hist(l, t.tipo === 'whatsapp' ? 'whatsapp' : 'tarea', `${t.tipo === 'whatsapp' ? 'WhatsApp enviado' : 'Tarea hecha'}: ${t.txt}${t.atrasos ? ` (con ${t.atrasos} d de atraso)` : ''}${t.nota ? ' · ' + t.nota : ''}`, me.nombre);
             if (['whatsapp', 'llamar', 'email'].includes(t.tipo)) { firstContact(l, me); if (l.etapa === 'nuevo') { setEtapa(l, 'contactado', me.nombre); push(fire(db, l, 'etapa')); } }
           }
         }
@@ -266,6 +268,22 @@ export default async function handler(req, res) {
       return json(res, 200, { ok: true, ...r });
     }
 
+    // ---------- asistente de ventas (Claude) ----------
+    if (a === 'coach_pauta') {
+      const eq = !!d.equipo && can(me, 'ver_todo');
+      const mios = db.leads.filter(l => eq || l.responsable_id === me.id).map(fixLead);
+      const txt = await pautaDia(db, me, mios, eq);
+      await tx(db => { db.coach = db.coach || {}; db.coach[me.id] = { fecha: today(), t: new Date().toISOString(), txt }; return true; }).catch(e => console.error('COACH', e.message));
+      return json(res, 200, { ok: true, txt, t: new Date().toISOString() });
+    }
+    if (a === 'coach_ask') {
+      const lead = d.lead_id ? db.leads.find(x => x.id === d.lead_id) : null;
+      if (d.lead_id && (!lead || !canSee(me, lead))) deny();
+      if (!clean(d.pregunta)) return json(res, 400, { ok: false, error: 'Escribe tu pregunta' });
+      const txt = await consejo(db, me, { pregunta: d.pregunta, lead: lead && fixLead(lead), hist: Array.isArray(d.hist) ? d.hist : [] });
+      return json(res, 200, { ok: true, txt });
+    }
+
     // ---------- usuarios ----------
     if (a === 'user_save') {
       if (!can(me, 'usuarios')) deny();
@@ -301,7 +319,7 @@ export default async function handler(req, res) {
         if (d.key === 'sitios') c.sitios = (v || []).map(s => ({ id: clean(s.id, 12), sector: clean(s.sector, 30), m2: +s.m2 || 0, uf: +s.uf || 0, plano: clean(s.plano, 8), x: +s.x || 50, y: +s.y || 50, estado: ['disponible', 'reservado', 'vendido', 'bloqueado'].includes(s.estado) ? s.estado : 'disponible', ...(s.lead_id ? { lead_id: clean(s.lead_id, 40) } : {}) })).filter(s => s.id);
         if (d.key === 'pago') Object.keys(c.pago).forEach(k => { if (k in (v || {})) c.pago[k] = k === 'borrador' ? !!v[k] : (+v[k] || 0); });
         if (d.key === 'plantillas') c.plantillas = (v || []).map(p => ({ id: clean(p.id, 30) || 'p' + rid(3), canal: p.canal === 'email' ? 'email' : 'whatsapp', nombre: clean(p.nombre, 60), asunto: clean(p.asunto, 120), texto: String(p.texto || '').slice(0, 2000), meta: clean(p.meta, 60) })).filter(p => p.nombre);
-        if (d.key === 'automatizaciones') c.automatizaciones = (v || []).map(r => ({ id: clean(r.id, 30) || 'a' + rid(3), nombre: clean(r.nombre, 80), activa: !!r.activa, trigger: TRIGGERS[r.trigger] ? r.trigger : 'lead_nuevo', etapa: ETAPAS.includes(r.etapa) ? r.etapa : undefined, dias: +r.dias || undefined, etapas: (r.etapas || []).filter(e => ETAPAS.includes(e)), detener: !!r.detener, filtro: { canal: (r.filtro?.canal || []).filter(x => CANALES[x]), temperatura: (r.filtro?.temperatura || []).filter(x => ['caliente', 'tibio', 'frio'].includes(x)) }, pasos: (r.pasos || []).slice(0, 10).map(p => ({ espera: Math.max(0, +p.espera || 0), accion: ACCIONES[p.accion] ? p.accion : 'tarea', plantilla: clean(p.plantilla, 30), txt: clean(p.txt, 200), tipo: clean(p.tipo, 20), etapa: ETAPAS.includes(p.etapa) ? p.etapa : undefined })) })).filter(r => r.nombre);
+        if (d.key === 'automatizaciones') c.automatizaciones = (v || []).map(r => ({ id: clean(r.id, 30) || 'a' + rid(3), nombre: clean(r.nombre, 80), activa: !!r.activa, trigger: TRIGGERS[r.trigger] ? r.trigger : 'lead_nuevo', etapa: ETAPAS.includes(r.etapa) ? r.etapa : undefined, dias: r.dias === 0 || r.dias === '0' ? 0 : (+r.dias || undefined), etapas: (r.etapas || []).filter(e => ETAPAS.includes(e)), detener: !!r.detener, filtro: { canal: (r.filtro?.canal || []).filter(x => CANALES[x]), temperatura: (r.filtro?.temperatura || []).filter(x => ['caliente', 'tibio', 'frio'].includes(x)) }, pasos: (r.pasos || []).slice(0, 10).map(p => ({ espera: Math.max(0, +p.espera || 0), accion: ACCIONES[p.accion] ? p.accion : 'tarea', plantilla: clean(p.plantilla, 30), txt: clean(p.txt, 200), tipo: clean(p.tipo, 20), etapa: ETAPAS.includes(p.etapa) ? p.etapa : undefined })) })).filter(r => r.nombre);
         if (d.key === 'campanas') c.campanas = (v || []).map(x => ({ id: clean(x.id, 30) || 'c' + rid(3), nombre: clean(x.nombre, 80), canal: CANALES[x.canal] ? x.canal : 'meta', utm: clean(x.utm, 80), inicio: clean(x.inicio, 10), fin: clean(x.fin, 10), inversion: +x.inversion || 0, notas: clean(x.notas, 300) })).filter(x => x.nombre);
         if (d.key === 'asignacion') c.asignacion = { ...c.asignacion, roles: (v?.roles || []).filter(r => ROLES[r]) };
         if (d.key === 'empresa') c.empresa = { email: clean(v?.email, 80), wa: clean(v?.wa, 20), ejecutivo: clean(v?.ejecutivo, 60) };
@@ -323,7 +341,9 @@ export default async function handler(req, res) {
     return json(res, 400, { ok: false, error: 'accion' });
   } catch (e) {
     if (e instanceof E) return json(res, e.code, { ok: false, error: e.message });
+    if (e.code === 503) return json(res, 200, { ok: false, error: e.message, sin_ia: true });
     console.error('CRM', a, e);
+    if (/^coach_/.test(a)) return json(res, 200, { ok: false, error: 'El asistente no respondió (' + String(e.status || e.message).slice(0, 80) + '). Intenta de nuevo en un momento.' });
     return json(res, 500, { ok: false, error: e.message });
   }
 }
@@ -341,6 +361,7 @@ function bootData(db, me) {
   return {
     ok: true, version: db.meta.version, me: { ...pubUser(me), perms: perms(me) },
     roles: ROLES, users: db.users.map(pubUser), etapas: ETAPAS, etapa_n: ETAPA_N, canales: CANALES, labels: LABEL, triggers: TRIGGERS, acciones: ACCIONES,
-    config: db.config, leads, quotes: db.quotes.filter(q => ids.has(q.lead_id)), integraciones: INTEG(), ultimo_tick: db.meta.ultimo_tick, migrados: db.meta.migrados,
+    config: db.config, leads, quotes: db.quotes.filter(q => ids.has(q.lead_id)), integraciones: { ...INTEG(), ia: aiOn() }, ultimo_tick: db.meta.ultimo_tick, migrados: db.meta.migrados,
+    prioridad: priorities(db, leads), pauta: (db.coach || {})[me.id] || null, modelo: MODEL,
   };
 }

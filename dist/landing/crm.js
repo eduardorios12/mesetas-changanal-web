@@ -29,7 +29,7 @@
     inicio: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', pipeline: 'M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v6h-4z', contactos: 'M12 12a4 4 0 100-8 4 4 0 000 8zm-8 9a8 8 0 0116 0z',
     tareas: 'M4 5h16v2H4zm0 6h10v2H4zm0 6h7v2H4zm13-4l2 2 4-4 1.4 1.4L19 17.8l-3.4-3.4z', agenda: 'M5 4h2V2h2v2h6V2h2v2h2a1 1 0 011 1v15a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zm0 6v10h14V10z',
     cotizaciones: 'M6 2h9l5 5v15H6zm8 1.5V8h4.5M9 12h8v1.6H9zm0 4h8v1.6H9z', reportes: 'M4 20V10h3v10zm6 0V4h3v16zm6 0v-7h3v7z',
-    automatizaciones: 'M13 2L4 14h7l-1 8 9-12h-7z', config: 'M12 8a4 4 0 100 8 4 4 0 000-8zm8.9 5.4l-2-.3a7 7 0 01-.7 1.6l1.2 1.7-1.6 1.6-1.7-1.2a7 7 0 01-1.6.7l-.3 2h-2.4l-.3-2a7 7 0 01-1.6-.7l-1.7 1.2-1.6-1.6 1.2-1.7a7 7 0 01-.7-1.6l-2-.3v-2.4l2-.3a7 7 0 01.7-1.6L5.6 7.1l1.6-1.6 1.7 1.2a7 7 0 011.6-.7l.3-2h2.4l.3 2a7 7 0 011.6.7l1.7-1.2 1.6 1.6-1.2 1.7a7 7 0 01.7 1.6l2 .3z',
+    automatizaciones: 'M13 2L4 14h7l-1 8 9-12h-7z', asistente: 'M12 2l2.2 5.8L20 10l-5.8 2.2L12 18l-2.2-5.8L4 10l5.8-2.2zM19 15l1 2.5 2.5 1-2.5 1L19 22l-1-2.5-2.5-1 2.5-1z', config: 'M12 8a4 4 0 100 8 4 4 0 000-8zm8.9 5.4l-2-.3a7 7 0 01-.7 1.6l1.2 1.7-1.6 1.6-1.7-1.2a7 7 0 01-1.6.7l-.3 2h-2.4l-.3-2a7 7 0 01-1.6-.7l-1.7 1.2-1.6-1.6 1.2-1.7a7 7 0 01-.7-1.6l-2-.3v-2.4l2-.3a7 7 0 01.7-1.6L5.6 7.1l1.6-1.6 1.7 1.2a7 7 0 011.6-.7l.3-2h2.4l.3 2a7 7 0 011.6.7l1.7-1.2 1.6 1.6-1.2 1.7a7 7 0 01.7 1.6l2 .3z',
   };
   const ico = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICON[k] + '"/></svg>';
   const TEMP = { caliente: '🔥 Caliente', tibio: '🌤️ Tibio', frio: '❄️ Frío' };
@@ -74,11 +74,11 @@
 
   // ---------- navegación ----------
   const VIEWS = [
-    ['inicio', 'Inicio'], ['pipeline', 'Pipeline'], ['contactos', 'Contactos'], ['tareas', 'Tareas'], ['agenda', 'Agenda'], ['cotizaciones', 'Cotizaciones'],
+    ['inicio', 'Inicio'], ['asistente', 'Asistente'], ['pipeline', 'Pipeline'], ['contactos', 'Contactos'], ['tareas', 'Tareas'], ['agenda', 'Agenda'], ['cotizaciones', 'Cotizaciones'],
     ['reportes', 'Reportes'], ['automatizaciones', 'Automatización', () => can('automatizaciones') || can('plantillas')], ['config', 'Configuración'],
   ];
   function buildNav() {
-    const t = today(), mine = S.leads.reduce((n, l) => n + openT(l).filter(x => x.asignado === S.me.id && x.fecha <= t).length, 0);
+    const t = today(), mine = S.leads.reduce((n, l) => n + openT(l).filter(x => x.asignado === S.me.id && (x.fecha <= t || x.atrasos)).length, 0);
     $('#nav').innerHTML = VIEWS.filter(v => !v[2] || v[2]()).map(v => '<a href="#/' + v[0] + '" data-v="' + v[0] + '" class="' + (v[0] === view ? 'on' : '') + '">' + ico(v[0]) + '<span>' + v[1] + '</span>' + (v[0] === 'tareas' && mine ? '<b class="badge">' + mine + '</b>' : '') + '</a>').join('');
     $('#meBox').innerHTML = '<span class="av">' + initials(S.me.nombre) + '</span><div><b>' + esc(S.me.nombre) + '</b><small>' + esc(S.roles[S.me.rol].n) + '</small></div><button class="lnk" id="out" title="Salir">Salir</button>';
     $('#out').onclick = () => api('logout', {}).then(() => { S = null; showLogin(); });
@@ -95,7 +95,7 @@
     if (!S) return;
     $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === view));
     $('#vtitle').textContent = (VIEWS.find(v => v[0] === view) || [, ''])[1];
-    const fn = { inicio, pipeline, contactos, tareas, agenda, cotizaciones, reportes, automatizaciones, config }[view] || inicio;
+    const fn = { inicio, asistente, pipeline, contactos, tareas, agenda, cotizaciones, reportes, automatizaciones, config }[view] || inicio;
     fn($('#main'));
   }
 
@@ -130,7 +130,7 @@
     const t = today(), mes = t.slice(0, 7), wk = addD(t, 7), mine = !can('ver_todo');
     const L = S.leads, act = L.filter(activo);
     const misT = []; L.forEach(l => openT(l).forEach(x => { if ((x.asignado === S.me.id || (!x.asignado && can('asignar'))) && x.fecha <= t) misT.push([l, x]); }));
-    misT.sort((a, b) => a[1].fecha.localeCompare(b[1].fecha));
+    misT.sort((a, b) => (b[1].atrasos || 0) - (a[1].atrasos || 0) || a[1].fecha.localeCompare(b[1].fecha));
     const vis = act.filter(l => l.visita_fecha && l.visita_fecha >= t && l.visita_fecha <= wk).sort((a, b) => (a.visita_fecha + a.visita_hora).localeCompare(b.visita_fecha + b.visita_hora));
     const nuevos = L.filter(l => l.etapa === 'nuevo');
     const sinAsig = act.filter(l => !l.responsable_id);
@@ -145,6 +145,7 @@
       '<p class="hello">Hola ' + esc(S.me.nombre.split(' ')[0]) + '. ' + (misT.length ? 'Tienes <b>' + misT.length + '</b> tarea' + (misT.length > 1 ? 's' : '') + ' para hoy.' : 'Estás al día con tus tareas.') + '</p>' +
       '<div class="kpis">' + k(L.filter(l => l.creado.slice(0, 7) === mes).length, 'Leads este mes', L.length + ' en total', 'contactos') + k(nuevos.length, 'Sin contactar', nuevos.length ? 'el más antiguo hace ' + ago(nuevos[nuevos.length - 1].creado) : '', 'pipeline') +
       k(vis.length, 'Visitas 7 días', '', 'agenda') + k(qOpen.length, 'Cotizaciones abiertas', fUF(qOpen.reduce((s, q) => s + q.precio_uf, 0)), 'cotizaciones') + k(vendMes.length, 'Ventas este mes', '', 'reportes') + k(disp.length + ' / ' + S.config.sitios.length, 'Sitios disponibles', '', 'cotizaciones') + '</div>' +
+      pautaCard() +
       '<div class="grid2">' +
       '<div class="card"><h3>Mis tareas de hoy y atrasadas <a href="#/tareas">ver todas</a></h3>' + taskList(misT.slice(0, 10), true) + '</div>' +
       '<div class="card"><h3>Próximas visitas</h3><ul class="mini">' + (vis.map(l => row(l, fdia(l.visita_fecha) + ' ' + esc(l.visita_hora || '') + ' · ' + esc(uName(l.responsable_id) || 'sin asignar'))).join('') || '<li class="empty">No hay visitas en los próximos 7 días</li>') + '</ul></div>' +
@@ -154,7 +155,7 @@
       '<div class="card"><h3>Últimos ingresos</h3><ul class="mini">' + (L.slice().sort((a, b) => (b.ultimo_ingreso || b.creado).localeCompare(a.ultimo_ingreso || a.creado)).slice(0, 8).map(l => row(l, esc(S.canales[l.canal] || l.canal) + ' · hace ' + ago(l.ultimo_ingreso || l.creado))).join('') || '<li class="empty">Aún no llegan leads</li>') + '</ul></div>' +
       (!mine ? '<div class="card"><h3>Integraciones</h3>' + integBox() + '</div>' : '') +
       '</div>';
-    bindTasks(m);
+    bindTasks(m); bindPauta(m);
   }
   function integBox() {
     const I = S.integraciones;
@@ -167,23 +168,34 @@
     const t = today();
     if (!arr.length) return '<p class="empty">Nada pendiente 🎉</p>';
     return '<ul class="tasks">' + arr.map(p => {
-      const l = p[0], x = p[1], late = x.fecha < t;
+      const l = p[0], x = p[1], late = x.fecha < t || !!x.atrasos;
       return '<li class="' + (late ? 'late' : '') + '" data-lead="' + l.id + '"><button class="chk" data-done="' + l.id + '|' + x.id + '" title="Marcar hecha">✓</button>' +
-        '<div><b>' + esc(x.txt) + '</b><small>' + (showLead ? esc(l.nombre) + ' · ' : '') + (late ? 'atrasada · ' : '') + fdia(x.fecha) + (x.hora ? ' ' + x.hora : '') + (x.auto ? ' · automática' : '') + (can('ver_todo') && x.asignado !== S.me.id ? ' · ' + esc(uName(x.asignado) || 'sin asignar') : '') + '</small></div>' +
+        '<div><b>' + esc(x.txt) + '</b><small>' + (showLead ? esc(l.nombre) + ' · ' : '') + (late ? 'atrasada' + (x.atrasos ? ' ' + x.atrasos + ' d' : '') + ' · ' : '') + fdia(x.fecha) + (x.hora ? ' ' + x.hora : '') + (x.auto ? ' · automática' : '') + (can('ver_todo') && x.asignado !== S.me.id ? ' · ' + esc(uName(x.asignado) || 'sin asignar') : '') + '</small></div>' +
         (x.tipo === 'whatsapp' && l.telefono ? '<a class="btn sm wa" target="_blank" rel="noopener" data-wadone="' + l.id + '|' + x.id + '" href="' + waLink(l, x.mensaje || '') + '">Enviar</a>' : x.tipo === 'llamar' && l.telefono ? '<a class="btn sm line" href="tel:' + esc(l.telefono) + '">Llamar</a>' : '') + '</li>';
     }).join('') + '</ul>';
   }
   function bindTasks(root) {
-    $$('[data-done]', root).forEach(b => b.onclick = () => { const p = b.dataset.done.split('|'); update(p[0], { tarea_done: p[1] }, 'Tarea hecha'); });
+    $$('[data-done]', root).forEach(b => b.onclick = () => { const p = b.dataset.done.split('|'); doneModal(p[0], p[1]); });
     $$('[data-wadone]', root).forEach(a => a.addEventListener('click', () => { const p = a.dataset.wadone.split('|'); setTimeout(() => update(p[0], { tarea_done: p[1] }, 'WhatsApp registrado'), 300); }));
+  }
+  // Marcar hecha con una nota corta de qué pasó (el manual lo pide para que el CRM quede al día).
+  function doneModal(lid, tid) {
+    const l = byId(lid), x = l && (l.tareas || []).find(y => y.id === tid); if (!x) return;
+    const box = modal('<h2>Tarea hecha</h2><p class="hint">' + esc(x.txt) + ' · ' + esc(l.nombre) + '</p><form id="fd" class="f1"><textarea name="n" rows="3" placeholder="Nota corta: qué pasó, qué quedó pendiente (opcional)"></textarea>' +
+      '<div class="chips">' + ['Contestó', 'No contestó', 'Agendó visita', 'Agendó llamada', 'Pidió cotización', 'Lo va a pensar'].map(c => '<button type="button" class="chip">' + c + '</button>').join('') + '</div>' +
+      '<div class="fend"><button class="btn">Marcar hecha</button></div></form>');
+    $$('.chip', box).forEach(c => c.onclick = () => { const ta = $('textarea', box); ta.value = (ta.value ? ta.value + '. ' : '') + c.textContent; ta.focus(); });
+    $('#fd', box).onsubmit = e => { e.preventDefault(); closeModal(); update(lid, { tarea_done: tid, tarea_nota: e.target.n.value.trim() }, 'Tarea hecha'); };
+    setTimeout(() => $('textarea', box).focus(), 50);
   }
   function tareas(m) {
     const t = today(), scope = F.tscope || (can('ver_todo') ? 'todas' : 'mias');
     const all = []; S.leads.forEach(l => openT(l).forEach(x => { if (scope === 'todas' || x.asignado === S.me.id) all.push([l, x]); }));
     all.sort((a, b) => (a[1].fecha + (a[1].hora || '')).localeCompare(b[1].fecha + (b[1].hora || '')));
-    const g = { late: all.filter(p => p[1].fecha < t), hoy: all.filter(p => p[1].fecha === t), prox: all.filter(p => p[1].fecha > t) };
+    const isLate = x => x.fecha < t || !!x.atrasos;
+    const g = { late: all.filter(p => isLate(p[1])), hoy: all.filter(p => p[1].fecha === t && !isLate(p[1])), prox: all.filter(p => p[1].fecha > t) };
     const done = []; S.leads.forEach(l => (l.tareas || []).forEach(x => { if (x.hecha && x.hecha_t && (scope === 'todas' || x.hecha_por === S.me.id) && Date.now() - new Date(x.hecha_t) < 7 * 864e5) done.push([l, x]); }));
-    m.innerHTML = '<div class="tools">' + (can('ver_todo') ? seg('tscope', [['mias', 'Mis tareas'], ['todas', 'Todo el equipo']], scope) : '') + '<span class="grow"></span><span class="hint">Las tareas automáticas las crean las reglas de Automatización. Las de WhatsApp traen el mensaje listo.</span></div>' +
+    m.innerHTML = '<div class="tools">' + (can('ver_todo') ? seg('tscope', [['mias', 'Mis tareas'], ['todas', 'Todo el equipo']], scope) : '') + '<span class="grow"></span><span class="hint">Las tareas automáticas las crea el manual de ventas (Automatización). Las de WhatsApp traen el mensaje listo. Lo que no se marca como hecho pasa al día siguiente y se le avisa al dueño.</span></div>' +
       '<div class="grid3"><div class="card"><h3>Atrasadas (' + g.late.length + ')</h3>' + taskList(g.late, true) + '</div><div class="card"><h3>Hoy (' + g.hoy.length + ')</h3>' + taskList(g.hoy, true) + '</div><div class="card"><h3>Próximas (' + g.prox.length + ')</h3>' + taskList(g.prox.slice(0, 40), true) + '</div></div>' +
       '<div class="card" style="margin-top:16px"><h3>Hechas los últimos 7 días (' + done.length + ')</h3><ul class="mini">' + (done.sort((a, b) => b[1].hecha_t.localeCompare(a[1].hecha_t)).slice(0, 30).map(p => '<li data-lead="' + p[0].id + '"><span>✓ ' + esc(p[1].txt) + ' · ' + esc(p[0].nombre) + '</span><small>' + fdate(p[1].hecha_t) + ' · ' + esc(uName(p[1].hecha_por)) + '</small></li>').join('') || '<li class="empty">Sin tareas hechas</li>') + '</ul></div>';
     bindSeg(m); bindTasks(m);
@@ -576,6 +588,110 @@
     f.onsubmit = e => { e.preventDefault(); const v = Object.fromEntries(new FormData(f)); v.id = c.id; if (i > -1) C[i] = v; else C.push(v); save('campanas', C, 'Campaña guardada'); };
   }
 
+  // ---------- asistente de ventas ----------
+  // Prioridad calculada en el servidor: S.prioridad[leadId] = { p, razones, siguiente }
+  // Jefatura y dueños ven el equipo por defecto si no tienen leads propios.
+  const pteam = () => can('ver_todo') && (F.pteam ? F.pteam === 'todos' : !S.leads.some(l => l.responsable_id === S.me.id && activo(l)));
+  function priorList(n) {
+    const P = S.prioridad || {}, team = pteam();
+    return S.leads.filter(l => P[l.id] && (team || l.responsable_id === S.me.id)).sort((a, b) => P[b.id].p - P[a.id].p).slice(0, n || 8);
+  }
+  function pautaCard() {
+    const P = S.prioridad || {}, L = priorList(8), pa = S.pauta, fresh = pa && pa.fecha === today();
+    return '<div class="card pauta"><h3>✦ Tu pauta de hoy' + (can('ver_todo') ? seg('pteam', [['mios', 'Mis leads'], ['todos', 'Equipo']], pteam() ? 'todos' : 'mios') : '') + '</h3>' +
+      '<div class="grid2 pgrid"><div><h4>Atiende primero</h4><ol class="prio">' + (L.map(l => {
+        const p = P[l.id];
+        return '<li data-lead="' + l.id + '"><span class="pn" title="Prioridad">' + p.p + '</span><div><b>' + esc(l.nombre) + '</b> <span class="tag ' + l.temperatura + '">' + (TEMP[l.temperatura] || '') + '</span>' +
+          '<small>' + esc(p.razones.join(' · ') || S.etapa_n[l.etapa]) + '</small><small class="sig">→ ' + esc(p.siguiente) + '</small></div>' +
+          (l.telefono ? '<a class="btn sm line" href="tel:' + esc(l.telefono) + '" title="Llamar">☎</a>' : '') + '</li>';
+      }).join('') || '<li class="empty">No tienes leads activos asignados</li>') + '</ol></div>' +
+      '<div><h4>El asistente dice</h4><div class="aibox" id="pautaTxt">' + (fresh ? md(pa.txt) : '<p class="hint">' + (S.integraciones.ia ? 'Pídele al asistente tu pauta: a quién llamar primero, qué decirle y qué ofrecer según el manual de ventas.' : 'El asistente con IA se activa con la llave ANTHROPIC_API_KEY en Vercel. Mientras tanto, la lista ya ordena tus leads según el manual.') + '</p>') + '</div>' +
+      '<div class="fend"><small class="hint">' + (fresh ? 'Generada ' + fdate(pa.t) : '') + '</small>' + (S.integraciones.ia ? '<button class="btn sm ai" id="bpauta">' + (fresh ? 'Actualizar pauta' : 'Pedir mi pauta') + '</button>' : '') + '<a class="btn sm line" href="#/asistente">Preguntar</a></div></div></div>' +
+      '<p class="hint">Al cumplir cada tarea, márcala como hecha (✓) con una nota corta. Las que no se marquen pasan a mañana y le llegan al dueño.</p></div>';
+  }
+  function bindPauta(m) {
+    bindSeg(m); bindCopy(m);
+    const b = $('#bpauta', m); if (!b) return;
+    b.onclick = () => {
+      b.disabled = true; $('#pautaTxt').innerHTML = '<p class="hint thinking">El asistente está revisando tus leads…</p>';
+      api('coach_pauta', { equipo: pteam() }).then(r => {
+        b.disabled = false;
+        if (!r.ok) { $('#pautaTxt').innerHTML = '<p class="red">' + esc(r.error || 'No se pudo generar') + '</p>'; return; }
+        S.pauta = { fecha: today(), t: r.t, txt: r.txt }; $('#pautaTxt').innerHTML = md(r.txt); bindCopy($('#pautaTxt'));
+      }).catch(() => { b.disabled = false; });
+    };
+  }
+  // Markdown mínimo y seguro: negritas, listas, títulos y citas (">") como mensajes con botón Copiar.
+  function md(txt) {
+    const out = []; let list = null;
+    const inl = s => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>').replace(/`([^`]+)`/g, '<code>$1</code>');
+    const close = () => { if (list) { out.push('</' + list + '>'); list = null; } };
+    esc(txt || '').split('\n').forEach(ln => {
+      let m;
+      if (/^\s*$/.test(ln)) return close();
+      if ((m = /^#{1,4}\s+(.*)/.exec(ln))) { close(); return out.push('<h5>' + inl(m[1]) + '</h5>'); }
+      if ((m = /^\s*&gt;\s?(.*)/.exec(ln))) { close(); return out.push('<blockquote class="msg">' + inl(m[1]) + '<button type="button" class="cp">Copiar</button></blockquote>'); }
+      if ((m = /^\s*[-•*]\s+(.*)/.exec(ln))) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } return out.push('<li>' + inl(m[1]) + '</li>'); }
+      if ((m = /^\s*\d+[.)]\s+(.*)/.exec(ln))) { if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } return out.push('<li>' + inl(m[1]) + '</li>'); }
+      close(); out.push('<p>' + inl(ln) + '</p>');
+    });
+    close(); return out.join('');
+  }
+  function bindCopy(root) {
+    $$('.cp', root).forEach(b => b.onclick = e => {
+      e.stopPropagation(); const q = b.parentNode.cloneNode(true); q.querySelector('.cp').remove();
+      const txt = q.textContent.trim().replace(/^["“]|["”]$/g, '');
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Mensaje copiado')).catch(() => toast('No se pudo copiar'));
+    });
+  }
+  const CHAT = {};
+  function chatUI(box, l) {
+    const H = CHAT[l ? l.id : '_'] = CHAT[l ? l.id : '_'] || [], first = l ? esc(l.nombre.split(' ')[0]) : '';
+    const sug = l ? ['¿Qué hago ahora con ' + l.nombre.split(' ')[0] + '?', 'Redáctame el próximo WhatsApp', '¿Cómo respondo si dice que está caro?', '¿Cómo le ofrezco la reserva?']
+      : ['¿A quién llamo primero hoy?', 'Dame un guion para la primera llamada', '¿Cómo respondo "lo voy a pensar"?', 'Mensaje para pedir un referido'];
+    box.innerHTML = '<div class="chat"><div class="chatlog"></div>' +
+      (S.integraciones.ia ? '<div class="chips csug">' + sug.map(x => '<button type="button" class="chip">' + esc(x) + '</button>').join('') + '</div>' +
+        '<form class="chatf"><textarea name="q" rows="2" placeholder="Pregúntale al asistente' + (l ? ' sobre ' + first : '') + '…"></textarea><button class="btn ai">Enviar</button></form>'
+        : '<p class="hint">El chat con IA se activa con la llave ANTHROPIC_API_KEY en Vercel (ver docs/asistente-ventas.md).</p>') + '</div>';
+    const log = $('.chatlog', box), f = $('.chatf', box);
+    const paint = () => {
+      log.innerHTML = H.map(m => '<div class="cm ' + m.role + (m.wait ? ' thinking' : '') + '">' + (m.role === 'assistant' ? md(m.content) : esc(m.content)) + '</div>').join('') ||
+        '<p class="hint">' + (l ? 'Conozco la ficha de ' + esc(l.nombre) + ': respuestas del formulario, tareas, notas, historial y cotizaciones.' : 'Conozco el manual de ventas, los sitios, los precios y las condiciones de pago del CRM.') + '</p>';
+      bindCopy(log); log.scrollTop = log.scrollHeight;
+    };
+    paint(); if (!f) return;
+    const send = q => {
+      q = (q || '').trim(); if (!q || f.querySelector('button').disabled) return;
+      const hist = H.filter(m => !m.err).map(m => ({ role: m.role, content: m.content }));
+      H.push({ role: 'user', content: q }); const ans = { role: 'assistant', content: 'Pensando…', wait: true }; H.push(ans); paint();
+      f.q.value = ''; f.querySelector('button').disabled = true;
+      const end = (txt, err) => { ans.content = txt; ans.wait = false; if (err) { ans.err = true; H[H.length - 2].err = true; } f.querySelector('button').disabled = false; paint(); };
+      api('coach_ask', { pregunta: q, lead_id: l ? l.id : '', hist }).then(r => r.ok ? end(r.txt) : end('⚠️ ' + (r.error || 'No se pudo responder'), true)).catch(() => end('⚠️ Sin conexión', true));
+    };
+    f.onsubmit = e => { e.preventDefault(); send(f.q.value); };
+    f.q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 700) { e.preventDefault(); send(f.q.value); } });
+    $$('.csug .chip', box).forEach(c => c.onclick = () => send(c.textContent));
+  }
+  function chatModal(l) { const b = modal('<h2>✦ Asistente · ' + esc(l.nombre) + '</h2><div class="cbox"></div>', true); chatUI($('.cbox', b), l); }
+  const MANUAL = [
+    ['Regla de oro', 'Atención rápida y efectiva. Lo primero es lograr un contacto telefónico, el mismo día.'],
+    ['Día 0', 'WhatsApp + llamada: "¿Quieres que te llame? ¿Conoces Changanal? Quedan solo 5, desde $58 millones". Elevar valor: no son parcelas comunes.'],
+    ['Día 1 y día 4', 'Si no contestó: otra vez WhatsApp (mensaje distinto) + llamada el día 1. Último intento el día 4 y luego seguimiento suave cada 7 días.'],
+    ['Al contestar', 'Brochure por WhatsApp + cotización con el financiamiento que pidió. Un día libre y al siguiente: "gracias por interesarte, estoy gestionando tus preguntas".'],
+    ['Llamada agendada', 'Créala como tarea "Llamar" con fecha y hora. El día antes queda listo el recordatorio por WhatsApp.'],
+    ['Visita', 'Al agendar: confirmar lugar y hora. 3 días antes: recordatorio. 1 día antes: pedir confirmación. El día: "voy saliendo, te llamo en 5 minutos".'],
+    ['Después de la visita', 'Qué sitio le gustó, manejar objeciones y ofrecer la reserva de inmediato (con promoción si hace falta).'],
+    ['Reserva', 'Comprobante de reserva. Dura 1 mes: en ese mes escritura, pie y promesa o escrituración.'],
+    ['Fidelización', 'Pedir un referido: si su amigo cierra, un beneficio para avanzar con su proyecto.'],
+    ['Disciplina', 'Cada tarea cumplida se marca como hecha con una nota. Lo no marcado pasa a mañana y le llega al dueño.'],
+  ];
+  function asistente(m) {
+    m.innerHTML = '<div class="grid2 asis"><div class="card"><h3>✦ Pregúntale al asistente</h3><div class="cbox"></div></div>' +
+      '<div class="card"><h3>El manual de ventas' + (can('automatizaciones') ? ' <a href="#/automatizaciones">editar reglas</a>' : '') + '</h3><dl class="manual">' + MANUAL.map(x => '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>').join('') + '</dl>' +
+      '<p class="hint">La cadencia corre sola: el CRM crea cada día las tareas con el WhatsApp listo para enviar.</p></div></div>';
+    chatUI($('.cbox', m), null);
+  }
+
   // ---------- ficha del lead ----------
   $('#shade').onclick = closeLead;
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#dlg').open) closeLead(); });
@@ -609,7 +725,7 @@
       (ed ? '<div class="ds"><div class="acts">' +
         (l.telefono ? '<div class="dd"><button class="btn sm wa" type="button">WhatsApp ▾</button><div class="ddm">' + wa.map(p => '<a target="_blank" rel="noopener" data-wa="' + p.id + '" href="' + waLink(l, fill(p.texto, l)) + '">' + esc(p.nombre) + '</a>').join('') + '<a target="_blank" rel="noopener" data-wa="" href="' + waLink(l) + '">Chat sin plantilla</a></div></div><a class="btn sm line" href="tel:' + esc(l.telefono) + '" id="call">Llamar</a>' : '') +
         (l.email ? '<div class="dd"><button class="btn sm line" type="button">Correo ▾</button><div class="ddm">' + em.map(p => '<a data-em="' + p.id + '" href="mailto:' + esc(l.email) + '?subject=' + encodeURIComponent(fill(p.asunto, l)) + '&body=' + encodeURIComponent(fill(p.texto, l)) + '">' + esc(p.nombre) + '</a>').join('') + '</div></div>' : '') +
-        '<button class="btn sm line" id="bact">Registrar actividad</button><button class="btn sm line" id="btask">+ Tarea</button>' + (can('cotizar') ? '<button class="btn sm dark" id="bcot">Cotizar</button>' : '') + (S.integraciones.whatsapp && l.telefono ? '<button class="btn sm line" id="wapi">Brochure por API</button>' : '') + '</div></div>' : '') +
+        '<button class="btn sm ai" id="bai">✦ Consejo</button><button class="btn sm line" id="bact">Registrar actividad</button><button class="btn sm line" id="btask">+ Tarea</button>' + (can('cotizar') ? '<button class="btn sm dark" id="bcot">Cotizar</button>' : '') + (S.integraciones.whatsapp && l.telefono ? '<button class="btn sm line" id="wapi">Brochure por API</button>' : '') + '</div></div>' : '') +
       '<div class="ds"><h3>Tareas pendientes</h3>' + taskList(openT(l).map(x => [l, x]), false) + '</div>' +
       (Q.length ? '<div class="ds"><h3>Cotizaciones</h3><ul class="mini">' + Q.map(q => '<li data-quote="' + q.id + '"><span><b>' + esc(q.num) + '</b> · sitio ' + esc(q.sitio_id) + ' · ' + fUF(q.precio_uf) + '</span><small><span class="qe ' + q.estado + '">' + QE[q.estado] + '</span>' + ((q.vistas || []).length ? ' · 👁 ' + q.vistas.length : '') + '</small></li>').join('') + '</ul></div>' : '') +
       '<div class="ds"><h3>Datos y visita</h3><form id="fu" class="f2">' + inp('nombre', 'Nombre', l.nombre) + inp('telefono', 'Teléfono', l.telefono, 'tel') + inp('email', 'Email', l.email, 'email') + inp('rut', 'RUT', l.rut) +
@@ -632,6 +748,9 @@
     $$('[data-em]').forEach(a => a.addEventListener('click', () => { const p = em.find(x => x.id === a.dataset.em); setTimeout(() => update(l.id, { evento: { tipo: 'email', txt: 'Correo: ' + (p ? p.nombre : '') } }, 'Correo registrado'), 300); }));
     const call = $('#call'); if (call) call.addEventListener('click', () => setTimeout(() => actModal(l, 'llamada'), 400));
     if ($('#bact')) $('#bact').onclick = () => actModal(l);
+    if ($('#bai')) $('#bai').onclick = () => chatModal(l);
+    const pr = S.prioridad && S.prioridad[l.id];
+    if (pr && pr.siguiente) { const ds = $('#dr .ds'); if (ds) ds.insertAdjacentHTML('afterbegin', '<p class="nextstep"><b>Siguiente paso:</b> ' + esc(pr.siguiente) + (pr.razones.length ? ' <small>· ' + esc(pr.razones.join(' · ')) + '</small>' : '') + '</p>'); }
     if ($('#btask')) $('#btask').onclick = () => taskModal(l);
     if ($('#bcot')) $('#bcot').onclick = () => quoteModal(null, l);
     if ($('#ldel')) $('#ldel').onclick = () => { if (confirm('¿Eliminar a ' + l.nombre + ' y sus cotizaciones? No se puede deshacer.')) api('lead_delete', { id: l.id }).then(r => { if (r.ok) { S.leads = S.leads.filter(x => x.id !== l.id); closeLead(); toast('Lead eliminado'); } }); };
