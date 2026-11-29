@@ -3,10 +3,11 @@
 // (cron diario de Vercel y cada vez que alguien abre el CRM, como máximo cada 20 min).
 import { rid, today, addDays, BASE, CANALES, sendEmail, sendWhatsAppTemplate, toChat } from './_lib.js';
 import { hist, lastTouch, setEtapa, userName, ROLES } from './_db.js';
+import { reprogramar } from './_coach.js';
 
 const MAPS = 'https://maps.google.com/?q=-30.2994552,-71.5289356';
 export const TRIGGERS = {
-  lead_nuevo: 'Entra un lead nuevo', etapa: 'Cambia a una etapa', inactividad: 'Días sin actividad', visita_antes: 'Días antes de la visita', cotizacion_enviada: 'Se envía una cotización',
+  lead_nuevo: 'Entra un lead nuevo', etapa: 'Cambia a una etapa', inactividad: 'Días sin actividad', visita_antes: 'Días antes de la visita', llamada_antes: 'Días antes de una llamada agendada', cotizacion_enviada: 'Se envía una cotización',
 };
 export const ACCIONES = { asignar: 'Asignar vendedor (por turno)', whatsapp: 'WhatsApp con plantilla', email: 'Correo con plantilla', tarea: 'Crear tarea', notificar: 'Avisar al equipo', etapa: 'Mover de etapa' };
 
@@ -16,7 +17,7 @@ export function vars(db, l, extra = {}) {
   const q = extra.quote || db.quotes.filter(x => x.lead_id === l.id && x.estado !== 'anulada').at(-1);
   return {
     nombre: (l.nombre || '').split(' ')[0], nombre_completo: l.nombre || '', vendedor: v?.nombre || db.config.empresa.ejecutivo || 'el equipo',
-    vendedor_tel: v?.telefono || db.config.empresa.wa, sitio: q?.sitio_id || l.sitio || '', fecha_visita: fLarga(l.visita_fecha), hora_visita: l.visita_hora || '',
+    vendedor_tel: v?.telefono || db.config.empresa.wa, sitio: q?.sitio_id || l.sitio || '', hora_llamada: extra.llamada?.hora ? 'a las ' + extra.llamada.hora : '', fecha_llamada: fLarga(extra.llamada?.fecha), fecha_visita: fLarga(l.visita_fecha), hora_visita: l.visita_hora || '',
     brochure: BASE() + '/brochure/mesetas-changanal-brochure.pdf', mapa: MAPS, link_cotizacion: q ? `${BASE()}/cotizacion?n=${q.id}&k=${q.token}` : '',
   };
 }
@@ -46,7 +47,7 @@ export function fire(db, l, trigger, ctx = {}) {
 function exec(db, l, r, p, ctx = {}) {
   const fx = [], now = new Date().toISOString();
   const quote = ctx.ref ? db.quotes.find(q => q.id === ctx.ref) : null;
-  const v = vars(db, l, { quote });
+  const v = vars(db, l, { quote, llamada: ctx.llamada });
   const tag = { auto: true, regla: r.nombre };
   const plant = db.config.plantillas.find(x => x.id === p.plantilla);
   switch (p.accion) {
@@ -115,7 +116,16 @@ export function tick(db) {
           (r.pasos || []).forEach(p => fx.push(...exec(db, l, r, p)));
         }
       }
-      if (r.trigger === 'visita_antes' && l.visita_fecha && l.etapa === 'visita_agendada' && addDays(t, +r.dias || 1) === l.visita_fecha && l.hechas[r.id] !== l.visita_fecha) {
+      const dias = r.dias === 0 || r.dias === '0' ? 0 : (+r.dias || 1);
+      if (r.trigger === 'llamada_antes') {
+        for (const x of l.tareas) {
+          if (x.hecha || x.auto || x.tipo !== 'llamar' || addDays(t, dias) !== x.fecha) continue;
+          const k = r.id + ':' + x.id; if (l.hechas[k]) continue;
+          l.hechas[k] = t; cambios++;
+          (r.pasos || []).forEach(p => fx.push(...exec(db, l, r, p, { llamada: x })));
+        }
+      }
+      if (r.trigger === 'visita_antes' && l.visita_fecha && l.etapa === 'visita_agendada' && addDays(t, dias) === l.visita_fecha && l.hechas[r.id] !== l.visita_fecha) {
         l.hechas[r.id] = l.visita_fecha; cambios++;
         (r.pasos || []).forEach(p => fx.push(...exec(db, l, r, p)));
       }
@@ -124,6 +134,7 @@ export function tick(db) {
   for (const q of db.quotes) {
     if (['enviada', 'vista', 'borrador', 'por_aprobar'].includes(q.estado) && q.vence && q.vence < t) { q.estado = 'vencida'; q.historial.push({ t: new Date().toISOString(), txt: 'Venció' }); cambios++; }
   }
+  const rp = reprogramar(db); cambios += rp.cambios; fx.push(...rp.fx);
   db.meta.ultimo_tick = new Date().toISOString();
   return { cambios, fx };
 }

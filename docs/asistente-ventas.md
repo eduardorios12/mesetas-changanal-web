@@ -1,0 +1,38 @@
+# Asistente de ventas (manual de ventas + IA)
+
+El CRM trae el manual de ventas de Changanal convertido en tres cosas:
+
+1. **Cadencia automática** (Automatización, reglas «Manual · …»). Crea cada día las tareas del vendedor con el WhatsApp listo para enviar.
+2. **Prioridad y pauta del día** (Inicio › «Tu pauta de hoy»). Ordena los leads según el manual y dice el siguiente paso de cada uno. Cada mañana (cron de las 9:00) cada vendedor recibe por correo su pauta, si Resend está activo.
+3. **Asistente con IA** (menú Asistente y botón «✦ Consejo» en cada ficha). Claude conoce el manual, los sitios, precios y condiciones de pago, y la ficha completa del cliente. Arma la pauta del día, redacta mensajes, ayuda con objeciones y con el cierre.
+
+## La cadencia (reglas editables en Automatización)
+| Momento | Qué hace el CRM |
+|---|---|
+| Lead nuevo (día 0) | WhatsApp «¿quieres que te llame? quedan solo 5, desde $58 millones» + tarea Llamar |
+| Día 1 sin contacto | Otro WhatsApp (mensaje distinto) + tarea Llamar |
+| Día 4 sin contacto | Último intento: WhatsApp con brochure + tarea Llamar. Después, seguimiento cada 7 días sin actividad |
+| Contactado | WhatsApp con brochure + tarea «Enviar cotización con el financiamiento que pidió». Día libre y al siguiente: «gracias por interesarte, estoy gestionando tus preguntas» |
+| Llamada agendada | Crear tarea tipo «Llamar» con fecha y hora. El día antes queda el WhatsApp «acuérdate que mañana te llamo» |
+| Visita agendada | Confirmación de lugar y hora; recordatorio 3 días antes; pedir confirmación el día antes; el mismo día «voy saliendo, te llamo en 5 minutos» + tarea Llamar |
+| Visitó | WhatsApp post-visita ofreciendo reservar + tarea «Ofrecer la reserva inmediata (objeciones)»; al día siguiente, cotizar; a los 3 días, seguimiento para reservar |
+| Reserva | WhatsApp con comprobante, 1 mes de duración, pie y promesa/escritura; a los 3 días, pedir referido; a los 21 días, coordinar pie y promesa |
+
+Las secuencias se detienen solas cuando el lead cambia de etapa. Al activarse, el manual desactiva (no borra) las reglas anteriores que se repetían: brochure al entrar, seguimiento a los 3 días, recordatorio de visita y post-visita.
+
+## Tareas hechas y atrasadas
+- El vendedor marca cada tarea con ✓ y una nota corta (con atajos: contestó, no contestó, agendó visita…). La nota queda en el historial.
+- Lo que no se marca pasa al día siguiente con su contador de días de atraso, sube en la prioridad y le llega al dueño/administrador un aviso diario (correo con Resend y Google Chat si están activos).
+
+## Activar la IA
+1. Crear una llave en https://console.anthropic.com (Settings › API keys) y cargar saldo.
+2. En Vercel › mesetas-changanal-web › Settings › Environment Variables: `ANTHROPIC_API_KEY` (Production y Preview). Opcional: `COACH_MODEL` (por defecto `claude-opus-5-5`).
+3. Redeploy. Sin la llave, la cadencia, la prioridad y el correo diario funcionan igual; solo se ocultan la pauta con IA y el chat.
+
+Costo aproximado: una pauta del día o una consulta usan unos pocos miles de tokens (del orden de 1 a 5 pesos chilenos cada una con el modelo por defecto).
+
+## Código
+- `api/_coach.js`: manual (prompt), prioridad, contexto del lead, llamadas a Claude, resumen diario y reprogramación de atrasadas.
+- `api/_db.js`: plantillas `pb_*` y reglas `pb_*` (se agregan una vez a la base, `config.playbook_v`).
+- `api/_auto.js`: disparador nuevo «Días antes de una llamada agendada» y días 0 en recordatorios de visita.
+- `api/crm.js`: acciones `coach_pauta` y `coach_ask`; `tarea_nota` al marcar hecha.

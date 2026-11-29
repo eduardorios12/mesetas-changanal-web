@@ -3,8 +3,11 @@
   "private": true,
   "type": "module",
   "description": "Sitio estático (dist/) + landing de leads y CRM (api/)",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@vercel/blob": "^2.9.0"
   }
 }

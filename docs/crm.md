@@ -5,7 +5,8 @@ Entra en `/crm`. La primera vez pide crear la cuenta de administrador con la cla
 ## Qué hace
 | Módulo | Para qué |
 |---|---|
-| Inicio | Tareas del día, visitas de la semana, leads sin asignar, calientes sin próxima acción, cotizaciones por aprobar |
+| Inicio | Pauta de hoy (a quién atender primero según el manual, con IA opcional), tareas del día, visitas de la semana, leads sin asignar, calientes sin próxima acción, cotizaciones por aprobar |
+| Asistente | Chat con el asistente de ventas (Claude) y el manual de ventas. Ver `asistente-ventas.md` |
 | Pipeline | Kanban por etapa (nuevo → contactado → visita agendada → visitó → negociación → reserva → vendido / perdido). Se arrastra |
 | Contactos | Tabla con filtros (canal, campaña, temperatura, responsable, etapa), asignación y cambio de etapa en lote, importar CSV, exportar a Excel |
 | Tareas | Mis tareas o las del equipo: atrasadas, hoy, próximas. Las de WhatsApp traen el mensaje listo para enviar con un clic |
@@ -42,7 +43,7 @@ Cada regla tiene un disparador (lead nuevo, cambio de etapa, días sin actividad
 Todo vive en un documento JSON privado en Vercel Blob (`crm/db.json`), con escritura condicional para que dos personas no se pisen y un respaldo diario en `crm/respaldos/AAAA-MM-DD.json`. Al primer uso se migran los leads del CRM anterior (`leads/*.json`). Aguanta varios miles de leads; si el volumen crece mucho, el paso siguiente es Postgres (Neon) desde el Marketplace de Vercel.
 
 ## Variables de entorno nuevas (opcionales)
-`INGEST_KEY`, `META_VERIFY_TOKEN`, `META_PAGE_TOKEN`, `META_APP_SECRET`, `CRON_SECRET`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `NOTIFY_EMAIL`, `PUBLIC_URL`. Las anteriores siguen igual (ver `integraciones.md`).
+`ANTHROPIC_API_KEY` (asistente con IA), `INGEST_KEY`, `META_VERIFY_TOKEN`, `META_PAGE_TOKEN`, `META_APP_SECRET`, `CRON_SECRET`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `NOTIFY_EMAIL`, `PUBLIC_URL`. Las anteriores siguen igual (ver `integraciones.md`).
 
 ## Desarrollo local
 `CRM_LOCAL_DB=/tmp/db.json CRM_PASSWORD=algo` guarda en un archivo en vez de Blob.

@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { json, rawBody, qp, clean, normTel, today, chatLead } from './_lib.js';
 import { load, tx, backup, upsertLead, hist, fixLead } from './_db.js';
 import { tick, fire, runFx, applyFxLog } from './_auto.js';
+import { digest } from './_coach.js';
 
 const okSig = (raw, sig) => {
   const sec = process.env.META_APP_SECRET; if (!sec) return true; // sin secreto configurado no se verifica
@@ -26,7 +27,7 @@ export default async function handler(req, res) {
       const auth = req.headers.authorization || '';
       if (process.env.CRON_SECRET ? auth !== 'Bearer ' + process.env.CRON_SECRET : !/vercel-cron/i.test(req.headers['user-agent'] || '')) return json(res, 401, { ok: false });
       let fx = [];
-      const r = await tx(db => { const t = tick(db); fx = t.fx; return { cambios: t.cambios }; });
+      const r = await tx(db => { const t = tick(db); fx = t.fx; if (db.meta.resumen_diario !== today()) { db.meta.resumen_diario = today(); fx = fx.concat(digest(db)); } return { cambios: t.cambios }; });
       const logs = await runFx(fx); if (logs.length) await tx(db => { applyFxLog(db, logs); return true; });
       const b = await backup().catch(e => 'error ' + e.message);
       console.log('CRON', JSON.stringify(r), 'envios', fx.length, 'respaldo', b);

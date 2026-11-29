@@ -79,6 +79,49 @@ const PLANTILLAS = [
   { id: 'em_cotizacion', canal: 'email', nombre: 'Cotización', asunto: 'Cotización sitio {{sitio}} · Mesetas Changanal', texto: 'Hola {{nombre}}:\n\nTe envío la cotización del sitio {{sitio}}. Puedes verla e imprimirla aquí:\n{{link_cotizacion}}\n\nQuedo atento a tus preguntas.\n\n{{vendedor}}\nMesetas Changanal · {{vendedor_tel}}' },
   { id: 'em_seguimiento', canal: 'email', nombre: 'Seguimiento', asunto: '¿Conversamos, {{nombre}}?', texto: 'Hola {{nombre}}:\n\nQuería saber si pudiste revisar la información de Mesetas Changanal. Quedan pocos sitios disponibles y me encantaría mostrártelos en persona.\n\n{{vendedor}}\nMesetas Changanal · {{vendedor_tel}}' },
 ];
+// ---------- manual de ventas (cadencia del asistente). Se agregan una vez a las bases existentes (config.playbook_v) ----------
+const OFERTA = 'quedan solo 5 sitios y tenemos un beneficio para los últimos, desde $58 millones';
+const PB_PLANTILLAS = [
+  { id: 'pb_hola', canal: 'whatsapp', nombre: 'Día 0: primer contacto', texto: `Hola {{nombre}}, soy {{vendedor}} de Mesetas Changanal, en Playa Grande de Tongoy. Estoy aquí para darte toda la información. ¿Te acomoda que te llame hoy? ¿Ya conoces las parcelas de Changanal? Te cuento que ${OFERTA}.` },
+  { id: 'pb_dia1', canal: 'whatsapp', nombre: 'Día 1: segundo intento', texto: 'Hola {{nombre}}, ayer intenté ubicarte. No son parcelas comunes: son sitios de más de 5.000 m² frente al mar, junto al humedal, diseñados para cuidar el paisaje y vivir en comunidad. Quedan solo 5. ¿A qué hora te puedo llamar? Son 5 minutos.' },
+  { id: 'pb_dia4', canal: 'whatsapp', nombre: 'Día 4: último intento', texto: 'Hola {{nombre}}, te escribo por última vez para no molestarte. Si todavía sueñas con un lugar frente al mar en Tongoy, me encantaría mostrarte Changanal. Te dejo el brochure: {{brochure}} Cuando quieras, me escribes por aquí y te llamo.' },
+  { id: 'pb_brochure', canal: 'whatsapp', nombre: 'Brochure y cotización', texto: 'Gracias por la conversación, {{nombre}}. Te dejo el brochure de Mesetas Changanal: {{brochure}} Te preparo la cotización con la forma de pago que me comentaste y te la envío por aquí.' },
+  { id: 'pb_gracias', canal: 'whatsapp', nombre: 'Día libre +1: gracias', texto: 'Hola {{nombre}}, gracias por interesarte en Changanal. Te cuento que estoy gestionando todas tus preguntas y te respondo apenas tenga todo. Nos vamos a ver pronto en el proyecto. ¿Qué día te acomoda venir a conocerlo?' },
+  { id: 'pb_rec_llamada', canal: 'whatsapp', nombre: 'Día antes de la llamada', texto: 'Hola {{nombre}}, acuérdate que mañana {{hora_llamada}} te llamo para que sigamos conversando de las maravillosas parcelas de Changanal. ¡Hablamos!' },
+  { id: 'pb_vis3', canal: 'whatsapp', nombre: 'Visita: 3 días antes', texto: 'Hola {{nombre}}, te recuerdo que en 3 días, el {{fecha_visita}} a las {{hora_visita}}, tienes tu visita a Mesetas Changanal. Nos juntamos en la sala de ventas, km 6 camino a Puerto Aldea: {{mapa}} El día antes te pido que me confirmes por aquí.' },
+  { id: 'pb_vis1', canal: 'whatsapp', nombre: 'Visita: confirmar el día antes', texto: 'Hola {{nombre}}, mañana a las {{hora_visita}} nos vemos en Changanal. ¿Me confirmas por aquí que sigue en pie? Ubicación: {{mapa}}' },
+  { id: 'pb_vis0', canal: 'whatsapp', nombre: 'Visita: voy saliendo', texto: 'Hola {{nombre}}, voy saliendo al proyecto. Acuérdate que tenemos visita a las {{hora_visita}}. Te llamo en 5 minutos más.' },
+  { id: 'pb_postvisita', canal: 'whatsapp', nombre: 'Después de la visita', texto: 'Hola {{nombre}}, gracias por venir a Changanal. ¿Qué te pareció? Me quedé pensando en el sitio que más te gustó: te lo puedo dejar reservado hoy mismo para que nadie más lo tome mientras lo decides. ¿Lo conversamos?' },
+  { id: 'pb_seg_reserva', canal: 'whatsapp', nombre: 'Seguimiento para reservar', texto: 'Hola {{nombre}}, ¿pudiste pensarlo? Como quedan solo 5 sitios, te recomiendo dejar reservado el {{sitio}}: la reserva dura 1 mes y en ese tiempo vemos con calma el pie y la promesa. ¿Te ayudo a hacerla hoy?' },
+  { id: 'pb_reserva', canal: 'whatsapp', nombre: 'Reserva confirmada', texto: '¡Felicitaciones, {{nombre}}! Tu sitio {{sitio}} en Mesetas Changanal quedó reservado. Te envío el comprobante de reserva. La reserva dura 1 mes y en ese mes preparamos la escritura, pagas el pie y seguimos con la promesa o la escrituración. Cualquier duda, aquí estoy.' },
+  { id: 'pb_referido', canal: 'whatsapp', nombre: 'Fidelización: referido', texto: 'Hola {{nombre}}, ¿cómo vas con tu sitio en Changanal? Te quería contar que tenemos una promoción: si me das el dato de un amigo o familiar al que le pueda interesar y él cierra, te podemos entregar un beneficio para que avances rápido con tu proyecto. ¿Se te ocurre alguien?' },
+];
+const PB_AUTOS = [
+  { id: 'pb_d0', nombre: 'Manual · Lead nuevo: día 0, día 1 y día 4 hasta lograr contacto', activa: true, trigger: 'lead_nuevo', filtro: { canal: ['web', 'meta', 'instagram', 'portal', 'whatsapp', 'referido', 'email', 'evento', 'otro'] }, detener: true,
+    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_hola' }, { espera: 0, accion: 'tarea', tipo: 'llamar', txt: 'Día 0: llamar hasta lograr contacto telefónico' },
+      { espera: 1, accion: 'whatsapp', plantilla: 'pb_dia1' }, { espera: 1, accion: 'tarea', tipo: 'llamar', txt: 'Día 1: segundo intento de llamada' },
+      { espera: 4, accion: 'whatsapp', plantilla: 'pb_dia4' }, { espera: 4, accion: 'tarea', tipo: 'llamar', txt: 'Día 4: último intento de llamada' }] },
+  { id: 'pb_contacto', nombre: 'Manual · Contactado: brochure + cotización y gracias tras un día libre', activa: true, trigger: 'etapa', etapa: 'contactado', filtro: {}, detener: true,
+    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_brochure' }, { espera: 0, accion: 'tarea', tipo: 'cotizar', txt: 'Enviar cotización con el financiamiento que pidió' }, { espera: 2, accion: 'whatsapp', plantilla: 'pb_gracias' }] },
+  { id: 'pb_llamada', nombre: 'Manual · Recordatorio el día antes de una llamada agendada', activa: true, trigger: 'llamada_antes', dias: 1, filtro: {},
+    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_rec_llamada' }] },
+  { id: 'pb_agendada', nombre: 'Manual · Visita agendada: confirmar lugar y hora', activa: true, trigger: 'etapa', etapa: 'visita_agendada', filtro: {}, detener: true,
+    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'wa_confirmar' }] },
+  { id: 'pb_vis3', nombre: 'Manual · Visita: recordatorio 3 días antes', activa: true, trigger: 'visita_antes', dias: 3, filtro: {}, pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_vis3' }] },
+  { id: 'pb_vis1', nombre: 'Manual · Visita: pedir confirmación el día antes', activa: true, trigger: 'visita_antes', dias: 1, filtro: {}, pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_vis1' }] },
+  { id: 'pb_vis0', nombre: 'Manual · Visita: el mismo día, voy saliendo', activa: true, trigger: 'visita_antes', dias: 0, filtro: {},
+    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_vis0' }, { espera: 0, accion: 'tarea', tipo: 'llamar', txt: 'Llamar 5 minutos antes de la visita' }] },
+  { id: 'pb_visito', nombre: 'Manual · Después de la visita: objeciones y reserva inmediata', activa: true, trigger: 'etapa', etapa: 'visito', filtro: {}, detener: true,
+    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_postvisita' }, { espera: 0, accion: 'tarea', tipo: 'llamar', txt: 'Ofrecer la reserva inmediata del sitio que le gustó (manejar objeciones)' },
+      { espera: 1, accion: 'tarea', tipo: 'cotizar', txt: 'Enviar la cotización del sitio elegido' }, { espera: 3, accion: 'whatsapp', plantilla: 'pb_seg_reserva' }] },
+  { id: 'pb_reserva', nombre: 'Manual · Reserva: comprobante, pie y promesa en el mes, y pedir referidos', activa: true, trigger: 'etapa', etapa: 'reserva', filtro: {}, detener: true,
+    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_reserva' }, { espera: 0, accion: 'tarea', tipo: 'otro', txt: 'Enviar el comprobante de reserva' },
+      { espera: 3, accion: 'whatsapp', plantilla: 'pb_referido' }, { espera: 21, accion: 'tarea', tipo: 'llamar', txt: 'La reserva vence en una semana: coordinar pie y promesa o escritura' }] },
+  { id: 'pb_inactivo', nombre: 'Manual · Sin respuesta en 7 días: seguimiento suave', activa: true, trigger: 'inactividad', dias: 7, etapas: ['nuevo', 'contactado'], filtro: {},
+    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'wa_seguimiento' }, { espera: 0, accion: 'tarea', tipo: 'llamar', txt: 'Seguimiento: intentar llamada' }] },
+];
+// Reglas anteriores que el manual reemplaza (se desactivan, no se borran).
+const PB_REEMPLAZA = ['a_nuevo', 'a_inactivo', 'a_visita', 'a_visito'];
 const AUTOS = [
   { id: 'a_asignar', nombre: 'Lead nuevo: asignar vendedor por turno', activa: true, trigger: 'lead_nuevo', filtro: {}, detener: false,
     pasos: [{ espera: 0, accion: 'asignar' }] },
@@ -121,6 +164,12 @@ function upgrade(d) {
   c.plantillas = c.plantillas || structuredClone(PLANTILLAS);
   PLANTILLAS.forEach(p => { if (!c.plantillas.some(x => x.id === p.id)) c.plantillas.push(structuredClone(p)); });
   c.automatizaciones = c.automatizaciones || structuredClone(AUTOS);
+  if (!c.playbook_v) {
+    PB_PLANTILLAS.forEach(p => { if (!c.plantillas.some(x => x.id === p.id)) c.plantillas.push(structuredClone(p)); });
+    c.automatizaciones.forEach(r => { if (PB_REEMPLAZA.includes(r.id)) r.activa = false; });
+    PB_AUTOS.forEach(r => { if (!c.automatizaciones.some(x => x.id === r.id)) c.automatizaciones.push(structuredClone(r)); });
+    c.playbook_v = 1;
+  }
   c.campanas = c.campanas || [];
   c.asignacion = c.asignacion || { roles: ['vendedor'], ultimo: '' };
   c.empresa = { email: 'ventas@changanal.cl', wa: '+56 9 2376 8485', ejecutivo: 'Mauricio Vega', ...(c.empresa || {}) };
