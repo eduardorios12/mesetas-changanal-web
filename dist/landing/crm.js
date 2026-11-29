@@ -53,7 +53,7 @@
 
   // ---------- sesión ----------
   // ---------- firma: creado por Eduardo Ríos ----------
-  let AUTOR = { nombre: 'Eduardo Ríos', lema: 'Sistema de crecimiento inmobiliario', instagram: '' };
+  let AUTOR = { nombre: 'Eduardo Ríos', lema: 'Sistema de crecimiento inmobiliario', instagram: 'eduardo_rios_pro' };
   const igUrl = () => AUTOR.instagram ? 'https://www.instagram.com/' + encodeURIComponent(AUTOR.instagram) + '/' : '';
   const igLink = (txt, cls) => igUrl() ? '<a class="' + (cls || 'ig') + '" href="' + igUrl() + '" target="_blank" rel="noopener">' + txt + '</a>' : '';
   const IG_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.3" cy="6.7" r="1.2" fill="currentColor"/></svg>';
