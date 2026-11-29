@@ -3,5 +3,30 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,
-  "crons": [{ "path": "/api/hook?a=cron", "schedule": "0 12 * * *" }]
+  "crons": [
+    {
+      "path": "/api/hook?a=cron",
+      "schedule": "0 12 * * *"
+    }
+  ],
+  "functions": {
+    "api/brochure.js": {
+      "includeFiles": "api/_assets/**",
+      "memory": 1024,
+      "maxDuration": 20
+    }
+  },
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "landing-changanal-formulario.vercel.app"
+        }
+      ],
+      "destination": "/agenda-tu-visita",
+      "permanent": false
+    }
+  ]
 }

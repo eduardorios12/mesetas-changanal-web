@@ -2,7 +2,7 @@
 // POST /api/lead?fuente=externo con cabecera x-api-key = INGEST_KEY: entrada genérica para Zapier, Make, portales, etc.
 //   Cuerpo: { nombre, telefono, email, canal?, campana?, mensaje?, utm_source?, ... }
 import crypto from 'node:crypto';
-import { json, body, clean, qp, LABEL, CANALES, toSheets, toChat, chatLead, sendEmail, resumen, normTel } from './_lib.js';
+import { json, body, clean, qp, LABEL, CANALES, toSheets, toChat, chatLead, sendEmail, resumen, normTel, brochureUrl } from './_lib.js';
 import { upsertLead } from './_db.js';
 import { fire, runFx, applyFxLog } from './_auto.js';
 import { tx } from './_db.js';
@@ -46,5 +46,5 @@ export default async function handler(req, res) {
   const logs = fx.length ? await runFx(fx) : [];
   if (guardado && logs.length) await tx(db => { applyFxLog(db, logs); return true; }).catch(() => {});
   console.log('LEAD', lead.id, canal, nuevo ? 'nuevo' : 'existente', lead.temperatura, JSON.stringify(avisos));
-  return json(res, 200, { ok: true, id: lead.id, guardado, nuevo, temperatura: lead.temperatura, whatsapp_enviado: logs.some(x => x.tipo === 'whatsapp') });
+  return json(res, 200, { ok: true, id: lead.id, guardado, nuevo, temperatura: lead.temperatura, brochure: guardado ? brochureUrl(lead) : '', whatsapp_enviado: logs.some(x => x.tipo === 'whatsapp') });
 }

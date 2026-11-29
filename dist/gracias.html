@@ -55,6 +55,14 @@
   var msg='Hola, soy '+(L.nombre||n||'')+'. Acabo de dejar mis datos en la web de Mesetas Changanal'+(L.uso?' (busco '+U[L.uso]+', pago: '+(P[L.pago]||'')+')':'')+'. ¿Me envían el brochure y coordinamos la visita'+(L.visita?' '+V[L.visita]:'')+'?'+(L.id?' Ref: '+L.id.slice(-6).toUpperCase():'');
   document.getElementById('wa').href='https://wa.me/'+(window.CHG?CHG.WA:'56923768485')+'?text='+encodeURIComponent(msg);
   if(L.whatsapp_enviado){document.getElementById('wa').lastChild.textContent='Abrir el chat de Changanal';document.getElementById('t-note').textContent='Ya te enviamos el brochure a tu WhatsApp. Si no lo ves, toca el botón verde y te respondemos ahí.'}
+  // Brochure personal: se arma con las respuestas del formulario (sin teléfono ni correo en el link)
+  if(L.uso||L.pago||n){
+    var q={n:n,uso:L.uso,plazo:L.plazo,pago:L.pago,presupuesto:L.presupuesto,visita:L.visita,su:L.sueno,ct:L.conoce_tongoy,cc:L.conoce_changanal},qs=[];
+    for(var k in q)if(q[k])qs.push(k+'='+encodeURIComponent(q[k]));
+    var dl=document.getElementById('dl');dl.href='/api/brochure?'+qs.join('&');dl.setAttribute('data-ev','brochure_personal_descarga');
+    dl.lastChild.textContent=(n?n+', descarga tu brochure personal':'Descargar tu brochure personal')+' (PDF)';
+    document.getElementById('t-lead').textContent='Nuestro equipo de ventas te escribirá por WhatsApp para coordinar el día y la hora. Mientras tanto, descarga el brochure que preparamos para ti con lo que nos contaste.';
+  }
   if(window.track)track('gracias_vista',{temperatura:L.temperatura||''});
 })();
 </script>
