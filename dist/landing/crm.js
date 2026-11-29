@@ -746,7 +746,7 @@
     if (syn) { voz = pick(); syn.onvoiceschanged = () => { voz = pick(); document.querySelectorAll('select.vozsel').forEach(fillSel); }; }
     const fillSel = sel => { const vs = esVoces().sort((a, b) => score(b) - score(a)); sel.innerHTML = vs.map(v => '<option value="' + esc(v.name) + '"' + (voz && v.name === voz.name ? ' selected' : '') + '>' + esc(v.name + ' · ' + v.lang) + '</option>').join(''); sel.hidden = vs.length < 2; };
     const elegir = name => { try { localStorage.setItem(VK, name); } catch (e) {} voz = pick(); decir('Hola, así sueno. ¿A quién llamamos primero hoy?', true); };
-    const plano = t => String(t || '').split('\n').map(x => x.replace(/^\s*#+\s*/, '').replace(/^\s*>\s?/, 'Mensaje: ').replace(/^\s*[-•*]\s+/, '').replace(/\*\*|`|\*/g, '').replace(/https?:\/\/\S+/g, 'el enlace')).filter(x => x.trim()).map(x => /[.!?:]$/.test(x.trim()) ? x.trim() : x.trim() + '.').join(' ');
+    const plano = t => String(t || '').split('\n').map(x => x.replace(/^\s*#+\s*/, '').replace(/^\s*>\s?/, 'Mensaje: ').replace(/^\s*[-•*]\s+/, '').replace(/\*\*|`|\*/g, '').replace(/https?:\/\/\S+/g, 'el enlace').replace(/(?:US)?\$\s?(\d[\d.,]*)(\s*millones)?(\s*de pesos(?:\s*chilenos)?)?/gi, (m, n, mil, dp, i, all) => n + (mil ? ' millones de pesos' : /^\s*(?:y|a|o|-)\s*\$?\s?\d[\d.,]*\s*millones/i.test(all.slice(i + m.length)) ? '' : ' pesos'))).filter(x => x.trim()).map(x => /[.!?:]$/.test(x.trim()) ? x.trim() : x.trim() + '.').join(' ');
     const callar = () => { if (syn) syn.cancel(); };
     const decir = (t, forzar) => {
       if (!syn || (!forzar && !get())) return; callar();
@@ -779,7 +779,7 @@
     ['Datos de contacto', 'El asistente lee primero el nombre, teléfono y email de cada cliente en Contactos y da la pauta con ellos: "Llama a Eduardo al +56 9 …". Si falta el teléfono propone email, y avisa qué dato falta.'],
     ['El nombre', 'Cada lead llega con el nombre que escribió en el formulario. El asistente lo saluda siempre por su primer nombre en mensajes, guiones y en la pauta.'],
     ['Regla de oro', 'Atención rápida y efectiva. Lo primero es lograr un contacto telefónico, el mismo día.'],
-    ['Día 0', 'WhatsApp + llamada: "¿Quieres que te llame? ¿Conoces Changanal? Quedan solo 5, desde $58 millones". Elevar valor: no son parcelas comunes.'],
+    ['Día 0', 'WhatsApp + llamada: "¿Quieres que te llame? ¿Conoces Changanal? Quedan solo 5, desde $58 millones de pesos". Elevar valor: no son parcelas comunes.'],
     ['Día 1 y día 4', 'Si no contestó: otra vez WhatsApp (mensaje distinto) + llamada el día 1. Último intento el día 4 y luego seguimiento suave cada 7 días.'],
     ['Al contestar', 'Brochure por WhatsApp + cotización con el financiamiento que pidió. Un día libre y al siguiente: "gracias por interesarte, estoy gestionando tus preguntas".'],
     ['Llamada agendada', 'Créala como tarea "Llamar" con fecha y hora. El día antes queda listo el recordatorio por WhatsApp.'],
