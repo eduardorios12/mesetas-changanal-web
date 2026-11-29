@@ -185,14 +185,42 @@ export async function pautaDia(db, me, leads, equipo) {
   });
 }
 
+// Cartera del vendedor para el chat: todos sus leads activos (o los del equipo) con contacto, etapa y lo próximo,
+// más la ficha completa de los más urgentes y de los que se nombran en la pregunta.
+const norm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export function carteraCtx(db, leads, texto, equipo) {
+  const t = today(), pr = priorities(db, leads);
+  const act = leads.filter(l => pr[l.id]).sort((a, b) => pr[b.id].p - pr[a.id].p);
+  const cerrados = leads.length - act.length;
+  if (!act.length) return `\n\n# Cartera\nNo hay leads activos ${equipo ? 'en el equipo' : 'asignados a quien te escribe'} en el CRM${cerrados ? ` (${cerrados} cerrados: vendidos o perdidos)` : ''}. Dilo así, sin inventar nombres.`;
+  const prox = l => {
+    const open = (l.tareas || []).filter(x => !x.hecha).sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
+    return [l.visita_fecha && l.visita_fecha >= t ? `visita ${l.visita_fecha} ${l.visita_hora || ''}`.trim() : '', open ? `tarea: ${open.txt} (${open.fecha}${open.fecha < t || open.atrasos ? ', ATRASADA' : ''})` : ''].filter(Boolean).join(' · ');
+  };
+  const linea = (l, i) => `${i + 1}. ${l.nombre || '(sin nombre)'} · tel ${l.telefono || 'FALTA'} · email ${l.email || 'FALTA'} · ${ETAPA_N[l.etapa]} · ${l.temperatura} · ingresó ${String(l.creado || '').slice(0, 10)}${l.creado?.slice(0, 10) === t ? ' (HOY)' : ''}${equipo ? ` · responsable: ${db.users.find(u => u.id === l.responsable_id)?.nombre || 'SIN ASIGNAR'}` : ''}${prox(l) ? ' · ' + prox(l) : ''}`;
+  const words = norm(texto).split(/[^a-z0-9@.+]+/).filter(w => w.length >= 3);
+  const nombrados = act.filter(l => {
+    const toks = norm(l.nombre).split(/\s+/).filter(x => x.length >= 3), tel = String(l.telefono || '').replace(/\D/g, '');
+    return words.some(w => toks.some(x => x === w || (w.length >= 4 && (x.includes(w) || w.includes(x)))) || (l.email && norm(l.email) === w) || (tel.length >= 8 && w.replace(/\D/g, '').length >= 8 && tel.endsWith(w.replace(/\D/g, '').slice(-8))));
+  }).slice(0, 4);
+  const det = [...new Set([...nombrados, ...act.slice(0, 5)])];
+  const hoy = act.filter(l => l.creado?.slice(0, 10) === t).length;
+  return `\n\n# Cartera (leads activos ${equipo ? 'del equipo' : 'de quien te escribe'} en Contactos del CRM, ordenados por prioridad)\n` +
+    `Total activos: ${act.length}${hoy ? ` · ingresaron hoy: ${hoy}` : ' · hoy no ingresaron leads nuevos'}${cerrados ? ` · cerrados: ${cerrados}` : ''}.\n` +
+    act.slice(0, 80).map(linea).join('\n') + (act.length > 80 ? `\n… y ${act.length - 80} más con menor prioridad.` : '') +
+    `\n\n# Fichas completas (${nombrados.length ? 'los clientes que se mencionan y ' : ''}los más urgentes)\n` +
+    det.map(l => `## ${l.nombre}\n${leadCtx(db, l, nombrados.includes(l))}`).join('\n\n') +
+    `\n\nCuando pregunten "¿a quién llamo primero?" responde con esta cartera, en orden de prioridad, con nombre, teléfono o email y el paso concreto. Si nombran a alguien que no aparece, dilo y pide el teléfono o email para buscarlo; no inventes.`;
+}
+
 // Chat de consejos. hist = [{role, content}] de la conversación en pantalla.
-export async function consejo(db, me, { pregunta, lead, hist = [] }) {
+export async function consejo(db, me, { pregunta, lead, hist = [], cartera = [], equipo = false }) {
   const msgs = hist.filter(m => ['user', 'assistant'].includes(m.role) && typeof m.content === 'string').slice(-10).map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();
   msgs.push({ role: 'user', content: String(pregunta || '').slice(0, 2000) });
   return ask({
     notas: db.config.coach_notas,
-    system2: proyectoCtx(db) + `\nQuien te escribe: ${me.nombre}.` + (lead ? `\n\nEstán conversando sobre este cliente:\n${leadCtx(db, lead, true)}` : ''),
+    system2: proyectoCtx(db) + `\nQuien te escribe: ${me.nombre}.` + (lead ? `\n\nEstán conversando sobre este cliente:\n${leadCtx(db, lead, true)}` : carteraCtx(db, cartera, [pregunta, ...hist.filter(m => m.role === 'user').slice(-2).map(m => m.content)].join(' '), equipo)),
     messages: msgs,
   });
 }

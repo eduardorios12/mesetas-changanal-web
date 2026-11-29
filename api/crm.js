@@ -280,7 +280,9 @@ export default async function handler(req, res) {
       const lead = d.lead_id ? db.leads.find(x => x.id === d.lead_id) : null;
       if (d.lead_id && (!lead || !canSee(me, lead))) deny();
       if (!clean(d.pregunta)) return json(res, 400, { ok: false, error: 'Escribe tu pregunta' });
-      const txt = await consejo(db, me, { pregunta: d.pregunta, lead: lead && fixLead(lead), hist: Array.isArray(d.hist) ? d.hist : [] });
+      const eq = can(me, 'ver_todo') && (!!d.equipo || !db.leads.some(l => l.responsable_id === me.id && !['vendido', 'perdido'].includes(l.etapa)));
+      const cartera = lead ? [] : db.leads.filter(l => eq ? canSee(me, l) : l.responsable_id === me.id).map(fixLead);
+      const txt = await consejo(db, me, { pregunta: d.pregunta, lead: lead && fixLead(lead), hist: Array.isArray(d.hist) ? d.hist : [], cartera, equipo: eq });
       return json(res, 200, { ok: true, txt });
     }
 
