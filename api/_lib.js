@@ -30,7 +30,7 @@ export function score(l) {
 export const LABEL = {
   uso: { vivir: 'Vivir todo el año', segunda_vivienda: 'Segunda vivienda', inversion: 'Inversión' },
   plazo: { '0-3': '0 a 3 meses', '3-6': '3 a 6 meses', '6-12': '6 a 12 meses', explorando: 'Solo mirando' },
-  pago: { contado: 'Contado', credito_hipotecario: 'Crédito hipotecario', financiamiento_directo: 'Pie + cuotas', venta_propiedad: 'Venta de otra propiedad', no_se: 'No sabe aún' },
+  pago: { contado: 'Contado', credito_hipotecario: 'Crédito hipotecario', financiamiento_directo: 'Pie 20% + cuotas (crédito directo)', venta_propiedad: 'Venta de otra propiedad', no_se: 'No sabe aún' },
   presupuesto: { hasta_60: 'Hasta $60 M', '60_80': '$60 a $80 M', mas_80: 'Más de $80 M', por_definir: 'Por definir' },
   visita: { este_fin_de_semana: 'Este fin de semana', proxima_semana: 'Próxima semana', este_mes: 'Este mes', videollamada: 'Videollamada' },
   sueno: { si_siempre: 'Sí, desde siempre', si: 'Sí, alguna vez', no: 'No tanto' },
