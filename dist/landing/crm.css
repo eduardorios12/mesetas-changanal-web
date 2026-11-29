@@ -176,3 +176,8 @@ blockquote.msg .cp{position:absolute;top:6px;right:6px;background:#fff;border:1p
 @media (display-mode:standalone){.top{padding-top:max(8px,env(safe-area-inset-top))}main{padding-bottom:calc(16px + env(safe-area-inset-bottom))}.toast{bottom:calc(20px + env(safe-area-inset-bottom))}.side{padding-top:max(18px,env(safe-area-inset-top))}}
 .offline{position:fixed;top:0;left:0;right:0;z-index:90;background:#c0392b;color:#fff;text-align:center;font-size:13px;padding:6px}
 .insta{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:85;background:var(--c6);color:#fff;display:flex;align-items:center;gap:10px;padding:10px 12px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3)}.insta img{width:36px;height:36px}.insta span{flex:1}.insta button{background:none;border:0;color:#fff;font-size:24px;line-height:1;padding:0 4px;cursor:pointer}
+.vozrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.vozsel{font-size:13px;padding:4px 6px;max-width:220px;border:1px solid var(--line);background:#fff;color:var(--txt2)}
+#nav a.inst{margin-top:10px;border-top:1px solid rgba(255,255,255,.08);color:var(--c5)}#nav a.inst .ico{width:20px;text-align:center;font-size:16px}
+.iqr{display:flex;gap:16px;align-items:center;margin:8px 0 4px}.iqr img{width:150px;height:150px;background:#fff;padding:6px;border:1px solid var(--line)}.iqr p{margin:0;color:var(--txt2)}
+.ipasos{padding-left:20px;margin:6px 0 10px}.ipasos li{margin:4px 0}
+@media (max-width:560px){.iqr{flex-direction:column;align-items:flex-start}}

@@ -4,12 +4,12 @@
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#2b2e35">
 <link rel="icon" href="/img/general/favicon.png">
 <link rel="manifest" href="/crm.webmanifest">
-<link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Changanal"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&family=Open+Sans:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/landing/crm.css?v=6">
+<link rel="stylesheet" href="/landing/crm.css?v=7">
 </head><body>
 <div id="login" class="login" hidden>
   <form id="lf"><img src="/img/general/logo-white.png" alt="Mesetas Changanal"><h1>CRM de ventas</h1>
@@ -47,7 +47,7 @@
 <div id="shade" class="shade"></div>
 <div id="toast" class="toast" role="status"></div>
 <dialog id="dlg"><div id="dlgIn"></div></dialog>
-<script src="/landing/crm.js?v=6"></script>
+<script src="/landing/crm.js?v=7"></script>
 <script>
 // Web app: service worker, aviso sin conexión y ayuda para instalar en el iPhone.
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/crm-sw.js", { scope: "/crm" }).catch(() => {}));
@@ -59,7 +59,7 @@ if ("serviceWorker" in navigator) addEventListener("load", () => navigator.servi
   if (ios && !app && !visto) addEventListener("load", () => setTimeout(() => {
     if (document.getElementById("app").hidden) return;
     const t = document.createElement("div"); t.className = "insta";
-    t.innerHTML = '<img src="/img/app/icon-192.png" alt=""><span>Instala el CRM en tu iPhone: toca <b>Compartir</b> y luego <b>Agregar a inicio</b>.</span><button type="button" aria-label="Cerrar">×</button>';
+    t.innerHTML = '<img src="/img/app/icon-192.png" alt=""><span>Instala el CRM en tu iPhone: toca <b>Compartir</b> y luego <b>Agregar a inicio</b>. Más ayuda en el menú › <b>Instalar en tu celular</b>.</span><button type="button" aria-label="Cerrar">×</button>';
     t.querySelector("button").onclick = () => { t.remove(); try { localStorage.setItem("chg_inst", "1"); } catch (e) {} };
     document.body.appendChild(t);
   }, 2500));
