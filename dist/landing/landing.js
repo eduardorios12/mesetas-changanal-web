@@ -2,7 +2,7 @@
 (function () {
   // ---- Medición: pega aquí los IDs cuando los tengas (vacío = desactivado) ----
   // WA: número que recibe los WhatsApp de la landing. PRUEBA: celular de Eduardo; volver a 56923768485 (ventas) al publicar.
-  var CFG = { GA4: '', META_PIXEL: '', WA: '56978786861' };
+  var CFG = { GA4: '', META_PIXEL: '', WA: '56923768485' };
   window.CHG = CFG;
   if (CFG.GA4) {
     var s = document.createElement('script'); s.async = 1; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + CFG.GA4; document.head.appendChild(s);

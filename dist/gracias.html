@@ -20,7 +20,7 @@
 <p class="lead" id="t-lead">Nuestro equipo de ventas te escribirá por WhatsApp para coordinar el día y la hora. Mientras tanto, descarga el brochure con todo el proyecto.</p>
 <div class="tactions">
 <a class="btn big block" id="dl" href="/brochure/mesetas-changanal-brochure.pdf" download data-ev="brochure_descarga"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 16 6 10l1.4-1.4 3.6 3.6V3h2v9.2l3.6-3.6L18 10zm-7 4v-2h14v2z"/></svg>Descargar brochure (PDF)</a>
-<a class="btn big block wa" id="wa" href="https://wa.me/56978786861" target="_blank" rel="noopener" data-ev="whatsapp_gracias"><svg viewBox="0 0 32 32" fill="#fff"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7a10.7 10.7 0 0 1-5.5-1.5l-.4-.2-3.9 1 1-3.8-.2-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.3 14.3 0 0 0 5.5 4.8c2 .9 2.8.9 3.8.8a3.3 3.3 0 0 0 2.1-1.5 2.7 2.7 0 0 0 .2-1.5c-.1-.2-.3-.3-.6-.4z"/></svg>Recibir el brochure en mi WhatsApp</a>
+<a class="btn big block wa" id="wa" href="https://wa.me/56923768485" target="_blank" rel="noopener" data-ev="whatsapp_gracias"><svg viewBox="0 0 32 32" fill="#fff"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7a10.7 10.7 0 0 1-5.5-1.5l-.4-.2-3.9 1 1-3.8-.2-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.3 14.3 0 0 0 5.5 4.8c2 .9 2.8.9 3.8.8a3.3 3.3 0 0 0 2.1-1.5 2.7 2.7 0 0 0 .2-1.5c-.1-.2-.3-.3-.6-.4z"/></svg>Recibir el brochure en mi WhatsApp</a>
 </div>
 <p class="note" id="t-note">Al tocar el botón verde se abre WhatsApp con un mensaje listo: solo envíalo y te respondemos ahí mismo.</p>
 </div>
@@ -53,7 +53,7 @@
       P={contado:'contado',credito_hipotecario:'crédito hipotecario',financiamiento_directo:'pie + cuotas',venta_propiedad:'venta de otra propiedad',no_se:'aún por definir'},
       V={este_fin_de_semana:'este fin de semana',proxima_semana:'la próxima semana',este_mes:'durante este mes',videollamada:'por videollamada primero'};
   var msg='Hola, soy '+(L.nombre||n||'')+'. Acabo de dejar mis datos en la web de Mesetas Changanal'+(L.uso?' (busco '+U[L.uso]+', pago: '+(P[L.pago]||'')+')':'')+'. ¿Me envían el brochure y coordinamos la visita'+(L.visita?' '+V[L.visita]:'')+'?'+(L.id?' Ref: '+L.id.slice(-6).toUpperCase():'');
-  document.getElementById('wa').href='https://wa.me/'+(window.CHG?CHG.WA:'56978786861')+'?text='+encodeURIComponent(msg);
+  document.getElementById('wa').href='https://wa.me/'+(window.CHG?CHG.WA:'56923768485')+'?text='+encodeURIComponent(msg);
   if(L.whatsapp_enviado){document.getElementById('wa').lastChild.textContent='Abrir el chat de Changanal';document.getElementById('t-note').textContent='Ya te enviamos el brochure a tu WhatsApp. Si no lo ves, toca el botón verde y te respondemos ahí.'}
   if(window.track)track('gracias_vista',{temperatura:L.temperatura||''});
 })();
