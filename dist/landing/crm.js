@@ -602,7 +602,8 @@
       '<div class="grid2 pgrid"><div><h4>Atiende primero</h4><ol class="prio">' + (L.map(l => {
         const p = P[l.id];
         return '<li data-lead="' + l.id + '"><span class="pn" title="Prioridad">' + p.p + '</span><div><b>' + esc(l.nombre) + '</b> <span class="tag ' + l.temperatura + '">' + (TEMP[l.temperatura] || '') + '</span>' +
-          '<small>' + esc(p.razones.join(' · ') || S.etapa_n[l.etapa]) + '</small><small class="sig">→ ' + esc(p.siguiente) + '</small></div>' +
+          '<small>' + esc(p.razones.join(' · ') || S.etapa_n[l.etapa]) + '</small><small class="sig">→ ' + esc(p.siguiente) + '</small>' +
+          '<small class="ct">' + [l.telefono ? '☎ ' + esc(l.telefono) : '<span class="red">falta teléfono</span>', l.email ? '✉ ' + esc(l.email) : '<span class="red">falta email</span>'].join(' · ') + '</small></div>' +
           (l.telefono ? '<a class="btn sm line" href="tel:' + esc(l.telefono) + '" title="Llamar">☎</a>' : '') + '</li>';
       }).join('') || '<li class="empty">No tienes leads activos asignados</li>') + '</ol></div>' +
       '<div><h4>El asistente dice</h4><div class="aibox" id="pautaTxt">' + (fresh ? md(pa.txt) : '<p class="hint">' + (S.integraciones.ia ? 'Pídele al asistente tu pauta: a quién llamar primero, qué decirle y qué ofrecer según el manual de ventas.' : 'El asistente con IA se activa con la llave ANTHROPIC_API_KEY en Vercel. Mientras tanto, la lista ya ordena tus leads según el manual.') + '</p>') + '</div>' +
@@ -674,6 +675,7 @@
   }
   function chatModal(l) { const b = modal('<h2>✦ Asistente · ' + esc(l.nombre) + '</h2><div class="cbox"></div>', true); chatUI($('.cbox', b), l); }
   const MANUAL = [
+    ['Datos de contacto', 'El asistente lee primero el nombre, teléfono y email de cada cliente en Contactos y da la pauta con ellos: "Llama a Eduardo al +56 9 …". Si falta el teléfono propone email, y avisa qué dato falta.'],
     ['El nombre', 'Cada lead llega con el nombre que escribió en el formulario. El asistente lo saluda siempre por su primer nombre en mensajes, guiones y en la pauta.'],
     ['Regla de oro', 'Atención rápida y efectiva. Lo primero es lograr un contacto telefónico, el mismo día.'],
     ['Día 0', 'WhatsApp + llamada: "¿Quieres que te llame? ¿Conoces Changanal? Quedan solo 5, desde $58 millones". Elevar valor: no son parcelas comunes.'],

@@ -26,6 +26,7 @@ Las secuencias se detienen solas cuando el lead cambia de etapa. Al activarse, e
 
 ## Entrenar al asistente
 
+- **Datos de contacto primero:** el asistente lee nombre, teléfono, email (y RUT y comuna) de cada cliente tal como están en Contactos, y da la pauta con ellos ("Llama a Eduardo al +56 9 …"). Si falta el teléfono propone email y pedirlo; si falta el email usa teléfono/WhatsApp; siempre señala lo que falta. El "siguiente paso" sin IA y el correo diario también llevan el dato de contacto.
 - **El nombre del cliente:** cada lead llega con el nombre que escribió en el formulario. El asistente recibe ese nombre y el primer nombre ya formateado ("trátalo como"), y siempre saluda al cliente por su primer nombre.
 - **Instrucciones del dueño:** en Asistente › El manual de ventas › *Entrena al asistente* (roles con permiso de Automatización) se escriben, en texto libre, reglas que el asistente sigue siempre: frases, objeciones y cómo responderlas, promociones vigentes, lo que nunca debe decir. Se guardan en `config.coach_notas` y se agregan al prompt de la pauta y del chat; si chocan con el manual, mandan estas.
 - El manual base está en `PLAYBOOK` de `api/_coach.js` (cambios de fondo se hacen ahí).
