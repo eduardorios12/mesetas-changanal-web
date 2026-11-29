@@ -35,7 +35,9 @@ Las secuencias se detienen solas cuando el lead cambia de etapa. Al activarse, e
 
 - Botón 🎙 en el chat: dicta la pregunta con el reconocimiento de voz del navegador (español de Chile) y la envía al terminar de hablar. Funciona en Safari del iPhone y en Chrome; la primera vez el navegador pide permiso para el micrófono. Si el navegador no lo permite, sirve el micrófono del teclado del iPhone.
 - "🔊 Leer las respuestas en voz alta": lee cada respuesta con la voz en español del sistema (se recuerda por dispositivo). Cada respuesta tiene además un botón "Escuchar".
-- No tiene costo ni llaves extra. Mejora posible: voz chilena de ElevenLabs (Benjamín) con una llave de ElevenLabs en Vercel.
+- No tiene costo ni llaves extra. Elige sola la voz en español más natural del dispositivo (Premium/Mejorada en Apple, Google/Natural en Chrome y Edge; prefiere es-CL y latinas; descarta las voces de efecto). Junto a la casilla hay un selector para cambiarla; se recuerda por dispositivo.
+- Para voces más naturales en iPhone/Mac: Ajustes › Accesibilidad › Contenido leído › Voces › Español › descargar una voz "Mejorada" o "Premium" (gratis). El CRM la toma sola.
+- Se descartó ElevenLabs (Benjamín) para no gastar créditos por cada respuesta.
 
 ## Web app (instalar en el celular)
 

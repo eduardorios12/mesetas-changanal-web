@@ -82,6 +82,30 @@
     $('#nav').innerHTML = VIEWS.filter(v => !v[2] || v[2]()).map(v => '<a href="#/' + v[0] + '" data-v="' + v[0] + '" class="' + (v[0] === view ? 'on' : '') + '">' + ico(v[0]) + '<span>' + v[1] + '</span>' + (v[0] === 'tareas' && mine ? '<b class="badge">' + mine + '</b>' : '') + '</a>').join('');
     $('#meBox').innerHTML = '<span class="av">' + initials(S.me.nombre) + '</span><div><b>' + esc(S.me.nombre) + '</b><small>' + esc(S.roles[S.me.rol].n) + '</small></div><button class="lnk" id="out" title="Salir">Salir</button>';
     $('#out').onclick = () => api('logout', {}).then(() => { S = null; showLogin(); });
+    if (!APP_INST) $('#nav').insertAdjacentHTML('beforeend', '<a href="#" id="binst" class="inst"><span class="ico">📲</span><span>Instalar en tu celular</span></a>');
+    if ($('#binst')) $('#binst').onclick = e => { e.preventDefault(); $('#side').classList.remove('open'); instalarModal(); };
+  }
+  // ---------- web app: instalar en el celular ----------
+  const APP_INST = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  let promptInst = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptInst = e; });
+  window.addEventListener('appinstalled', () => { promptInst = null; toast('CRM instalado en tu dispositivo'); });
+  function instalarModal() {
+    const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1), android = /android/i.test(ua);
+    const chromeIOS = ios && /crios/i.test(ua), movil = ios || android, url = location.origin + '/crm';
+    const pasos = {
+      iphone: ['Abre <b>' + esc(url) + '</b> en <b>Safari</b> (o Chrome) en tu iPhone.', 'Toca <b>Compartir</b>: el cuadrado con la flecha hacia arriba (' + (chromeIOS ? 'en Chrome está arriba, junto a la dirección' : 'abajo al centro en Safari') + ').', 'Baja y toca <b>Agregar a inicio</b>, y luego <b>Agregar</b>.', 'Abre el CRM desde el ícono de Changanal en tu pantalla de inicio: se ve a pantalla completa, como una app.'],
+      android: ['Abre <b>' + esc(url) + '</b> en <b>Chrome</b> en tu Android.', 'Toca el menú <b>⋮</b> (arriba a la derecha) y luego <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.', 'Confirma con <b>Instalar</b>. Queda el ícono de Changanal junto a tus apps.'],
+      pc: ['En Chrome o Edge, toca el ícono <b>Instalar</b> que aparece a la derecha de la barra de direcciones (o menú <b>⋮</b> › <b>Instalar CRM Mesetas Changanal</b>).', 'En Safari del Mac: menú <b>Archivo</b> › <b>Agregar al Dock</b>.'],
+    };
+    const lista = k => '<ol class="ipasos">' + pasos[k].map(x => '<li>' + x + '</li>').join('') + '</ol>';
+    const qr = !movil ? '<div class="iqr"><img src="/img/app/qr-crm.svg" alt="Código QR del CRM"><p>Escanea con la cámara de tu celular para abrir el CRM y sigue los pasos de abajo.</p></div>' : '';
+    const ya = promptInst ? '<p><button class="btn" id="instYa">Instalar ahora</button></p>' : '';
+    const d = modal('<h2>📲 Instalar el CRM en tu celular</h2><p class="hint">Queda como una app: con el ícono de Changanal, a pantalla completa y con el asistente a un toque. No ocupa espacio ni se descarga de una tienda.</p>' + ya + qr +
+      (ios ? '<h4>En tu iPhone</h4>' + lista('iphone') : android ? '<h4>En tu Android</h4>' + lista('android') :
+        '<h4>iPhone</h4>' + lista('iphone') + '<h4>Android</h4>' + lista('android') + '<h4>En este computador</h4>' + lista('pc')) +
+      '<p class="hint">Cada vendedor entra con su propio email y contraseña. Para cerrar la app basta con salir de ella; los datos siempre están en el CRM, no en el teléfono.</p>');
+    if ($('#instYa', d)) $('#instYa', d).onclick = () => { const pr = promptInst; promptInst = null; pr.prompt(); pr.userChoice.then(() => closeModal()); };
   }
   window.addEventListener('hashchange', route);
   function route() {
@@ -653,7 +677,7 @@
     box.innerHTML = '<div class="chat"><div class="chatlog"></div>' +
       (S.integraciones.ia ? '<div class="chips csug">' + sug.map(x => '<button type="button" class="chip">' + esc(x) + '</button>').join('') + '</div>' +
         '<form class="chatf"><textarea name="q" rows="2" placeholder="Pregúntale al asistente' + (l ? ' sobre ' + first : '') + '… o toca 🎙 y habla"></textarea><button type="button" class="btn line mic" title="Hablar">🎙</button><button class="btn ai">Enviar</button></form>' +
-        '<label class="chkl voz"><input type="checkbox"' + (VOZ.on() ? ' checked' : '') + '> 🔊 Leer las respuestas en voz alta</label>'
+        '<div class="vozrow"><label class="chkl voz"><input type="checkbox"' + (VOZ.on() ? ' checked' : '') + '> 🔊 Leer las respuestas en voz alta</label><select class="vozsel" title="Voz" hidden></select></div>'
         : '<p class="hint">El chat con IA se activa con la llave ANTHROPIC_API_KEY en Vercel (ver docs/asistente-ventas.md).</p>') + '</div>';
     const log = $('.chatlog', box), f = $('.chatf', box);
     const paint = () => {
@@ -662,7 +686,8 @@
       bindCopy(log); $$('.oir', log).forEach(b => b.onclick = () => VOZ.decir(H[+b.dataset.i].content, true)); log.scrollTop = log.scrollHeight;
     };
     paint(); if (!f) return;
-    const vz = $('.voz input', box); vz.onchange = () => { VOZ.set(vz.checked); if (vz.checked) VOZ.unlock(); else VOZ.callar(); };
+    const vz = $('.voz input', box), vs = $('.vozsel', box); vz.onchange = () => { VOZ.set(vz.checked); if (vz.checked) VOZ.unlock(); else VOZ.callar(); };
+    if (vs && VOZ.ok) { VOZ.fillSel(vs); vs.onchange = () => VOZ.elegir(vs.value); }
     VOZ.mic($('.mic', box), f.q, txt => send(txt));
     const send = q => {
       q = (q || '').trim(); if (!q || $('button.ai', f).disabled) return;
@@ -682,8 +707,22 @@
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition, syn = window.speechSynthesis;
     const K = 'chg_voz', get = () => { try { return localStorage.getItem(K) === '1'; } catch (e) { return false; } };
     let rec = null, voz = null;
-    const pick = () => { if (!syn) return null; const vs = syn.getVoices().filter(v => /^es/i.test(v.lang)); return vs.find(v => /es[-_]CL/i.test(v.lang)) || vs.find(v => /es[-_](419|US|MX|AR|CO)/i.test(v.lang)) || vs.find(v => /es[-_]ES/i.test(v.lang)) || vs[0] || null; };
-    if (syn) { voz = pick(); syn.onvoiceschanged = () => { voz = pick(); }; }
+    // Elige la voz en español más natural del dispositivo: Premium/Mejorada (Apple), Google o Natural (Chrome/Edge),
+    // y prefiere acento chileno o latino. Descarta las voces de efecto (Eloquence) que suenan robóticas.
+    const ROBOT = /eloquence|eddy|flo|grandma|grandpa|abuel|reed|rocko|sandy|shelley|bells|bubbles|cellos|jester|organ|trinoids|whisper|zarvox|albert|bad news|boing|good news|superstar|wobble|junior|ralph|kathy|fred/i;
+    const score = v => {
+      const n = v.name || '', l = String(v.lang || '').replace('_', '-');
+      let p = /premium/i.test(n) ? 60 : /enhanced|mejorad|optimiz/i.test(n) ? 50 : /natural|neural|online/i.test(n) ? 45 : /google/i.test(n) ? 40 : /siri/i.test(n) ? 35 : 0;
+      p += /es-CL/i.test(l) ? 20 : /es-(419|US|MX|AR|CO|PE)/i.test(l) ? 12 : /es-ES/i.test(l) ? 4 : 0;
+      if (/paulina|francisca|m[oó]nica|isabela|sabina|marisol|jorge|juan|diego|carlos|camila|helena|elvira|dalia|lorenzo|catalina/i.test(n)) p += 6;
+      if (ROBOT.test(n)) p -= 100;
+      return p;
+    };
+    const VK = 'chg_voz_n', esVoces = () => syn ? syn.getVoices().filter(v => /^es/i.test(v.lang) && !ROBOT.test(v.name)) : [];
+    const pick = () => { const vs = esVoces(); let elegida = ''; try { elegida = localStorage.getItem(VK) || ''; } catch (e) {} return vs.find(v => v.name === elegida) || vs.sort((a, b) => score(b) - score(a))[0] || null; };
+    if (syn) { voz = pick(); syn.onvoiceschanged = () => { voz = pick(); document.querySelectorAll('select.vozsel').forEach(fillSel); }; }
+    const fillSel = sel => { const vs = esVoces().sort((a, b) => score(b) - score(a)); sel.innerHTML = vs.map(v => '<option value="' + esc(v.name) + '"' + (voz && v.name === voz.name ? ' selected' : '') + '>' + esc(v.name + ' · ' + v.lang) + '</option>').join(''); sel.hidden = vs.length < 2; };
+    const elegir = name => { try { localStorage.setItem(VK, name); } catch (e) {} voz = pick(); decir('Hola, así sueno. ¿A quién llamamos primero hoy?', true); };
     const plano = t => String(t || '').split('\n').map(x => x.replace(/^\s*#+\s*/, '').replace(/^\s*>\s?/, 'Mensaje: ').replace(/^\s*[-•*]\s+/, '').replace(/\*\*|`|\*/g, '').replace(/https?:\/\/\S+/g, 'el enlace')).filter(x => x.trim()).map(x => /[.!?:]$/.test(x.trim()) ? x.trim() : x.trim() + '.').join(' ');
     const callar = () => { if (syn) syn.cancel(); };
     const decir = (t, forzar) => {
@@ -710,7 +749,7 @@
         try { rec.start(); } catch (e) { btn.classList.remove('rec'); btn.textContent = '🎙'; ta.placeholder = ph; rec = null; }
       };
     };
-    return { ok: !!syn, on: get, set: v => { try { localStorage.setItem(K, v ? '1' : '0'); } catch (e) {} }, decir, callar, unlock, mic };
+    return { ok: !!syn, on: get, set: v => { try { localStorage.setItem(K, v ? '1' : '0'); } catch (e) {} }, decir, callar, unlock, mic, fillSel, elegir };
   })();
   function chatModal(l) { const b = modal('<h2>✦ Asistente · ' + esc(l.nombre) + '</h2><div class="cbox"></div>', true); chatUI($('.cbox', b), l); }
   const MANUAL = [
