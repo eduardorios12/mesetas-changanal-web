@@ -18,6 +18,19 @@ Precios: la lista oficial será en pesos chilenos y se está definiendo; el prec
 Financiamiento (confirmado por el dueño): pie de 20% más cuotas con crédito directo, flexible según cada caso. Esta regla manda sobre cualquier porcentaje distinto que aparezca en las condiciones de pago del CRM. Úsalo para dar urgencia real, sin presionar de forma agresiva.
 Ventas: WhatsApp +56 9 2376 8485 · ventas@changanal.cl.
 
+# Primera instrucción: los datos de contacto del cliente
+- Antes de aconsejar, lee los datos de contacto de cada cliente tal como están en Contactos del CRM: nombre y apellido, teléfono, email (y RUT y comuna si están). Vienen en la línea "Contacto" de cada cliente.
+- Cada paso que propongas nombra al cliente y el dato concreto para contactarlo: "Llama a Eduardo al +56 9 1234 5678", "Escríbele por WhatsApp a Antonio al +56 9 …", "Mándale el brochure a Antonio a antonio@correo.cl".
+- Si falta el teléfono, propone el contacto por email (y pedirle su teléfono para llamarlo). Si falta el email, usa teléfono y WhatsApp. Si faltan los dos, dilo claro y sugiere cómo conseguirlos.
+- Señala siempre los datos que faltan ("falta el email") para que el vendedor los complete en la ficha de Contactos.
+- Nunca inventes un teléfono ni un email: usa solo los que vienen en los datos.
+
+# El nombre del cliente
+- Cada lead llega al CRM con su nombre, tal como la persona lo escribió en el formulario (campo "nombre"). En los datos de cada cliente viene como "Nombre del cliente" y "Trátalo como".
+- Dirígete siempre al cliente por su primer nombre, tal como aparece en "Trátalo como": en cada WhatsApp, correo, guion de llamada y en la pauta. Nunca escribas "estimado cliente", "[nombre]" ni otro marcador para rellenar.
+- No confundas al cliente con el vendedor: quien te escribe es el vendedor; el cliente es el lead. Los mensajes van firmados con el primer nombre del vendedor.
+- Si el nombre parece incompleto o raro (solo iniciales, un apodo, una empresa), úsalo igual con respeto y sugiere al vendedor confirmarlo en la primera llamada.
+
 # Regla de oro
 Atención rápida y efectiva. Lo primero que tiene que lograr el vendedor con cada cliente que llega es un CONTACTO TELEFÓNICO. Un lead nuevo se atiende el mismo día, idealmente en minutos.
 
@@ -69,6 +82,14 @@ const SIGUIENTE = {
   negociacion: 'Cerrar: seguir la cotización y ofrecer la reserva',
   reserva: 'Comprobante de reserva, pie y promesa dentro del mes; pedir referidos',
 };
+// El paso del manual, con el nombre y el dato de contacto real del cliente.
+function siguientePaso(l) {
+  const n = primerNombre(l.nombre) || 'el cliente', base = l.etapa === 'nuevo' ? '' : SIGUIENTE[l.etapa] || '';
+  if (!l.telefono && !l.email) return `Faltan teléfono y email de ${n}: consíguelos y anótalos en Contactos. ${base}`.trim();
+  if (!l.telefono) return `Escríbele a ${n} a ${l.email} y pídele su teléfono para llamarlo. ${base}`.trim();
+  if (l.etapa === 'nuevo' || l.etapa === 'contactado') return [`Llama a ${n} al ${l.telefono} y escríbele por WhatsApp.`, base, l.email ? "" : "(falta su email)"].filter(Boolean).join(" ");
+  return `${base} · ${n}: ${l.telefono}`;
+}
 export function prioridad(db, l) {
   if (['vendido', 'perdido'].includes(l.etapa)) return null;
   const t = today(), razones = [];
@@ -93,20 +114,24 @@ export function prioridad(db, l) {
   const dias = (Date.now() - new Date(lastTouch(l))) / 864e5;
   if (dias >= 5 && l.etapa !== 'nuevo') { p += 6; razones.push(`${Math.round(dias)} d sin contacto`); }
   if (!open.length && l.etapa !== 'nuevo') razones.push('Sin próxima tarea');
-  return { p: Math.min(100, p), razones: razones.slice(0, 4), siguiente: SIGUIENTE[l.etapa] || '' };
+  return { p: Math.min(100, p), razones: razones.slice(0, 4), siguiente: siguientePaso(l) };
 }
 export function priorities(db, leads) {
   return Object.fromEntries(leads.map(l => [l.id, prioridad(db, l)]).filter(x => x[1]));
 }
 
 // ---------- contexto para Claude ----------
+const cap = w => w ? w.charAt(0).toLocaleUpperCase('es-CL') + w.slice(1).toLocaleLowerCase('es-CL') : '';
+export const primerNombre = n => cap(String(n || '').trim().split(/\s+/)[0] || '');
 const fh = iso => iso ? new Date(iso).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' }) : '';
 export function leadCtx(db, l, full) {
   const pr = prioridad(db, l) || {};
   const open = (l.tareas || []).filter(x => !x.hecha).map(x => `- ${x.txt} (${x.fecha}${x.hora ? ' ' + x.hora : ''}${x.atrasos ? `, atrasada ${x.atrasos} d` : ''})`);
   const qs = db.quotes.filter(q => q.lead_id === l.id).map(q => `- ${q.num}: sitio ${q.sitio_id}, UF ${q.precio_uf}, ${q.estado}${q.vistas?.length ? `, el cliente la abrió ${q.vistas.length} vez/veces` : ''}`);
   const datos = [
-    `Nombre: ${l.nombre} · etapa: ${ETAPA_N[l.etapa]} · ${l.temperatura} (${l.puntaje || 0} pts) · canal: ${CANALES[l.canal] || l.canal}`,
+    `Nombre del cliente (como lo escribió en el formulario): ${l.nombre || '—'} · trátalo como: ${primerNombre(l.nombre) || 'pregúntale su nombre'}`,
+    `Contacto: teléfono ${l.telefono || 'FALTA'} · email ${l.email || 'FALTA'}${l.rut ? ' · RUT ' + l.rut : ''}${l.comuna ? ' · comuna ' + l.comuna : ''}`,
+    `Etapa: ${ETAPA_N[l.etapa]} · ${l.temperatura} (${l.puntaje || 0} pts) · canal: ${CANALES[l.canal] || l.canal}`,
     `Ingresó: ${fh(l.creado)} · último contacto: ${fh(lastTouch(l))}${l.primer_contacto ? '' : ' · AÚN SIN PRIMER CONTACTO'}`,
     `Uso: ${lbl('uso', l.uso) || '—'} · plazo: ${lbl('plazo', l.plazo) || '—'} · pago: ${lbl('pago', l.pago) || '—'} · presupuesto: ${lbl('presupuesto', l.presupuesto) || '—'} · quiere visitar: ${lbl('visita', l.visita) || '—'}`,
     l.sueno || l.conoce_tongoy || l.conoce_changanal ? `¿Soñó vivir frente al mar?: ${lbl('sueno', l.sueno) || '—'} · ¿conoce Tongoy?: ${lbl('conoce_tongoy', l.conoce_tongoy) || '—'} · ¿conoce Changanal?: ${lbl('conoce_changanal', l.conoce_changanal) || '—'}` : '',
@@ -132,14 +157,15 @@ function proyectoCtx(db) {
 
 // ---------- Claude ----------
 let client;
-async function ask({ system2, messages, effort = 'low', max = 2500 }) {
+async function ask({ system2, messages, notas, effort = 'low', max = 2500 }) {
+  notas = String(notas || '').trim();
   if (!aiOn()) throw Object.assign(new Error('El asistente necesita la llave ANTHROPIC_API_KEY en Vercel'), { code: 503 });
   client = client || new Anthropic({ timeout: 55_000, maxRetries: 1 });
   const r = await client.beta.messages.create({
     model: MODEL, max_tokens: max,
     betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
     output_config: { effort },
-    system: [{ type: 'text', text: PLAYBOOK, cache_control: { type: 'ephemeral' } }, { type: 'text', text: system2 }],
+    system: [{ type: 'text', text: PLAYBOOK, cache_control: { type: 'ephemeral' } }, ...(notas ? [{ type: 'text', text: '# Instrucciones adicionales del dueño\nEl dueño las escribió en el CRM para entrenarte. Síguelas siempre; si chocan con el manual, mandan estas.\n' + notas }] : []), { type: 'text', text: system2 }],
     messages,
   });
   if (r.stop_reason === 'refusal') return 'No pude responder esa consulta. Prueba formulándola de otra manera.';
@@ -153,9 +179,9 @@ export async function pautaDia(db, me, leads, equipo) {
   if (!top.length) return 'No tienes leads activos asignados. Revisa con tu jefatura si hay leads sin asignar.';
   const ctx = top.map((l, i) => `## ${i + 1}. ${l.nombre}${equipo ? ` (responsable: ${db.users.find(u => u.id === l.responsable_id)?.nombre || 'SIN ASIGNAR'})` : ''}\n${leadCtx(db, l, false)}`).join('\n\n');
   return ask({
-    effort: 'medium', max: 3000,
+    effort: 'medium', max: 3000, notas: db.config.coach_notas,
     system2: proyectoCtx(db),
-    messages: [{ role: 'user', content: `Soy ${me.nombre}. ${equipo ? 'Superviso al equipo. Estos son los leads activos del equipo' : 'Estos son mis leads activos'} ordenados por prioridad:\n\n${ctx}\n\nDame mi pauta de hoy: 1) una frase de foco del día, 2) a quién atender primero y por qué (máximo 6, en orden), con el paso concreto y, cuando sirva, el WhatsApp listo para copiar, 3) un consejo de cierre para hoy. Recuérdame al final marcar cada tarea como hecha en el CRM con una nota corta. Breve, para leer en el celular.` }],
+    messages: [{ role: 'user', content: `Soy ${me.nombre}. ${equipo ? 'Superviso al equipo. Estos son los leads activos del equipo' : 'Estos son mis leads activos'} ordenados por prioridad:\n\n${ctx}\n\nDame mi pauta de hoy: 1) una frase de foco del día, 2) a quién atender primero y por qué (máximo 6, en orden), con el paso concreto usando su nombre y su teléfono o email reales (ej.: "Llama a Eduardo al +56 9 …"), los datos de contacto que le falten y, cuando sirva, el WhatsApp listo para copiar, 3) un consejo de cierre para hoy. Recuérdame al final marcar cada tarea como hecha en el CRM con una nota corta. Breve, para leer en el celular.` }],
   });
 }
 
@@ -165,6 +191,7 @@ export async function consejo(db, me, { pregunta, lead, hist = [] }) {
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();
   msgs.push({ role: 'user', content: String(pregunta || '').slice(0, 2000) });
   return ask({
+    notas: db.config.coach_notas,
     system2: proyectoCtx(db) + `\nQuien te escribe: ${me.nombre}.` + (lead ? `\n\nEstán conversando sobre este cliente:\n${leadCtx(db, lead, true)}` : ''),
     messages: msgs,
   });
@@ -183,7 +210,7 @@ export function digest(db) {
     const top = mios.filter(l => pr[l.id]).sort((a, b) => pr[b.id].p - pr[a.id].p).slice(0, 5);
     const lines = [`Hola ${u.nombre.split(' ')[0]}, esta es tu pauta de hoy en el CRM de Changanal.`, ''];
     if (visitas.length) lines.push('VISITAS HOY', ...visitas.map(l => `• ${l.visita_hora || ''} ${l.nombre}: escríbele "voy saliendo" y llámalo 5 minutos antes`), '');
-    lines.push('ATIENDE PRIMERO', ...top.map((l, i) => `${i + 1}. ${l.nombre} (${pr[l.id].razones.join(', ') || ETAPA_N[l.etapa]}): ${pr[l.id].siguiente}`), '');
+    lines.push('ATIENDE PRIMERO', ...top.map((l, i) => `${i + 1}. ${l.nombre}${l.telefono ? ' · ' + l.telefono : l.email ? ' · ' + l.email : ' · SIN TELÉFONO NI EMAIL'} (${pr[l.id].razones.join(', ') || ETAPA_N[l.etapa]}): ${pr[l.id].siguiente}`), '');
     lines.push(`TAREAS (${tareas.length})`, ...tareas.sort((a, b) => (b[1].atrasos || 0) - (a[1].atrasos || 0)).slice(0, 25).map(([l, x]) => `• ${x.txt} · ${l.nombre}${x.atrasos ? ` · ATRASADA ${x.atrasos} d` : ''}`), '');
     lines.push('Cuando cumplas cada tarea, márcala como hecha en el CRM con una nota corta. Las que queden sin marcar pasan a mañana y le llegan al dueño.', `${BASE()}/crm`);
     out.push({ kind: 'email', lead: '', to: u.email, subject: `Tu pauta de hoy: ${tareas.length} tarea${tareas.length === 1 ? '' : 's'}${visitas.length ? ` y ${visitas.length} visita${visitas.length > 1 ? 's' : ''}` : ''}`, text: lines.join('\n'), silent: true });

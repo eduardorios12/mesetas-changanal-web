@@ -602,7 +602,8 @@
       '<div class="grid2 pgrid"><div><h4>Atiende primero</h4><ol class="prio">' + (L.map(l => {
         const p = P[l.id];
         return '<li data-lead="' + l.id + '"><span class="pn" title="Prioridad">' + p.p + '</span><div><b>' + esc(l.nombre) + '</b> <span class="tag ' + l.temperatura + '">' + (TEMP[l.temperatura] || '') + '</span>' +
-          '<small>' + esc(p.razones.join(' · ') || S.etapa_n[l.etapa]) + '</small><small class="sig">→ ' + esc(p.siguiente) + '</small></div>' +
+          '<small>' + esc(p.razones.join(' · ') || S.etapa_n[l.etapa]) + '</small><small class="sig">→ ' + esc(p.siguiente) + '</small>' +
+          '<small class="ct">' + [l.telefono ? '☎ ' + esc(l.telefono) : '<span class="red">falta teléfono</span>', l.email ? '✉ ' + esc(l.email) : '<span class="red">falta email</span>'].join(' · ') + '</small></div>' +
           (l.telefono ? '<a class="btn sm line" href="tel:' + esc(l.telefono) + '" title="Llamar">☎</a>' : '') + '</li>';
       }).join('') || '<li class="empty">No tienes leads activos asignados</li>') + '</ol></div>' +
       '<div><h4>El asistente dice</h4><div class="aibox" id="pautaTxt">' + (fresh ? md(pa.txt) : '<p class="hint">' + (S.integraciones.ia ? 'Pídele al asistente tu pauta: a quién llamar primero, qué decirle y qué ofrecer según el manual de ventas.' : 'El asistente con IA se activa con la llave ANTHROPIC_API_KEY en Vercel. Mientras tanto, la lista ya ordena tus leads según el manual.') + '</p>') + '</div>' +
@@ -674,6 +675,8 @@
   }
   function chatModal(l) { const b = modal('<h2>✦ Asistente · ' + esc(l.nombre) + '</h2><div class="cbox"></div>', true); chatUI($('.cbox', b), l); }
   const MANUAL = [
+    ['Datos de contacto', 'El asistente lee primero el nombre, teléfono y email de cada cliente en Contactos y da la pauta con ellos: "Llama a Eduardo al +56 9 …". Si falta el teléfono propone email, y avisa qué dato falta.'],
+    ['El nombre', 'Cada lead llega con el nombre que escribió en el formulario. El asistente lo saluda siempre por su primer nombre en mensajes, guiones y en la pauta.'],
     ['Regla de oro', 'Atención rápida y efectiva. Lo primero es lograr un contacto telefónico, el mismo día.'],
     ['Día 0', 'WhatsApp + llamada: "¿Quieres que te llame? ¿Conoces Changanal? Quedan solo 5, desde $58 millones". Elevar valor: no son parcelas comunes.'],
     ['Día 1 y día 4', 'Si no contestó: otra vez WhatsApp (mensaje distinto) + llamada el día 1. Último intento el día 4 y luego seguimiento suave cada 7 días.'],
@@ -688,8 +691,12 @@
   function asistente(m) {
     m.innerHTML = '<div class="grid2 asis"><div class="card"><h3>✦ Pregúntale al asistente</h3><div class="cbox"></div></div>' +
       '<div class="card"><h3>El manual de ventas' + (can('automatizaciones') ? ' <a href="#/automatizaciones">editar reglas</a>' : '') + '</h3><dl class="manual">' + MANUAL.map(x => '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>').join('') + '</dl>' +
-      '<p class="hint">La cadencia corre sola: el CRM crea cada día las tareas con el WhatsApp listo para enviar.</p></div></div>';
+      '<p class="hint">La cadencia corre sola: el CRM crea cada día las tareas con el WhatsApp listo para enviar.</p>' +
+      (can('automatizaciones') ? '<h4>Entrena al asistente</h4><p class="hint">Escribe aquí, con tus palabras, lo que el asistente debe saber o hacer siempre: frases que te gustan, objeciones típicas y cómo responderlas, promociones vigentes, lo que nunca debe decir. Se aplica de inmediato en la pauta y en los consejos de todo el equipo.</p>' +
+        '<form id="coachf" class="f1"><textarea name="n" rows="7" maxlength="6000" placeholder="Ej.: Nunca ofrecer descuento sin consultarme. Si dicen que está lejos, recordar que estamos a 6 km de Tongoy.">' + esc(S.config.coach_notas || '') + '</textarea><div class="fend"><button class="btn sm">Guardar instrucciones</button></div></form>' : '') +
+      '</div></div>';
     chatUI($('.cbox', m), null);
+    const cf = $('#coachf', m); if (cf) cf.onsubmit = e => { e.preventDefault(); api('config_save', { key: 'coach', value: cf.n.value }).then(r => { if (r.ok) { S.config = r.config; toast('Instrucciones guardadas: el asistente ya las usa'); } else toast(r.error || 'Error'); }); };
   }
 
   // ---------- ficha del lead ----------
