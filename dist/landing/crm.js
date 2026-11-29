@@ -766,11 +766,18 @@
     ['Fidelización', 'Pedir un referido: si su amigo cierra, un beneficio para avanzar con su proyecto.'],
     ['Disciplina', 'Cada tarea cumplida se marca como hecha con una nota. Lo no marcado pasa a mañana y le llega al dueño.'],
   ];
+  // El manual y el entrenamiento solo los ven el dueño, administración y jefatura; los vendedores ven el chat con las recomendaciones.
+  const verManual = () => ['admin', 'dueno', 'jefatura'].indexOf(S.me.rol) > -1;
   function asistente(m) {
+    if (!verManual()) {
+      m.innerHTML = '<div class="card asis1"><h3>✦ Pregúntale al asistente</h3><p class="hint">Recomendaciones de Eduardo para tus clientes: a quién llamar primero, qué decirle y cómo avanzar hacia la visita y la reserva.</p><div class="cbox"></div></div>';
+      return chatUI($('.cbox', m), null);
+    }
     m.innerHTML = '<div class="grid2 asis"><div class="card"><h3>✦ Pregúntale al asistente</h3><div class="cbox"></div></div>' +
       '<div class="card"><h3>El manual de ventas' + (can('automatizaciones') ? ' <a href="#/automatizaciones">editar reglas</a>' : '') + '</h3><dl class="manual">' + MANUAL.map(x => '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>').join('') + '</dl>' +
       '<p class="hint">La cadencia corre sola: el CRM crea cada día las tareas con el WhatsApp listo para enviar.</p>' +
-      (can('automatizaciones') ? '<h4>Entrena al asistente</h4><p class="hint">Escribe aquí, con tus palabras, lo que el asistente debe saber o hacer siempre: frases que te gustan, objeciones típicas y cómo responderlas, promociones vigentes, lo que nunca debe decir. Se aplica de inmediato en la pauta y en los consejos de todo el equipo.</p>' +
+      '<p class="hint">Solo tú, administración y jefatura ven el manual y el entrenamiento. Los vendedores solo ven las recomendaciones, presentadas como consejos de Eduardo.</p>' +
+      (verManual() ? '<h4>Entrena al asistente</h4><p class="hint">Escribe aquí, con tus palabras, lo que el asistente debe saber o hacer siempre: frases que te gustan, objeciones típicas y cómo responderlas, promociones vigentes, lo que nunca debe decir. Se aplica de inmediato en la pauta y en los consejos de todo el equipo.</p>' +
         '<form id="coachf" class="f1"><textarea name="n" rows="7" maxlength="6000" placeholder="Ej.: Nunca ofrecer descuento sin consultarme. Si dicen que está lejos, recordar que estamos a 6 km de Tongoy.">' + esc(S.config.coach_notas || '') + '</textarea><div class="fend"><button class="btn sm">Guardar instrucciones</button></div></form>' : '') +
       '</div></div>';
     chatUI($('.cbox', m), null);

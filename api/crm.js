@@ -313,7 +313,7 @@ export default async function handler(req, res) {
 
     // ---------- configuración ----------
     if (a === 'config_save') {
-      const need = { sitios: 'sitios', pago: 'sitios', plantillas: 'plantillas', automatizaciones: 'automatizaciones', campanas: 'campanas', asignacion: 'asignar', empresa: 'config', motivos: 'config', coach: 'automatizaciones' }[d.key];
+      const need = { sitios: 'sitios', pago: 'sitios', plantillas: 'plantillas', automatizaciones: 'automatizaciones', campanas: 'campanas', asignacion: 'asignar', empresa: 'config', motivos: 'config', coach: 'aprobar' }[d.key];
       if (!need || !can(me, need)) deny();
       const v = d.value;
       const r = await tx(db => {
