@@ -16,7 +16,7 @@
       "maxDuration": 20
     }
   },
-  "rewrites": [
+  "redirects": [
     {
       "source": "/",
       "has": [
@@ -25,7 +25,8 @@
           "value": "landing-changanal-formulario.vercel.app"
         }
       ],
-      "destination": "/agenda-tu-visita"
+      "destination": "/agenda-tu-visita",
+      "permanent": false
     }
   ]
 }
