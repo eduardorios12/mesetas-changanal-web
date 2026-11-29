@@ -657,7 +657,7 @@
     const log = $('.chatlog', box), f = $('.chatf', box);
     const paint = () => {
       log.innerHTML = H.map(m => '<div class="cm ' + m.role + (m.wait ? ' thinking' : '') + '">' + (m.role === 'assistant' ? md(m.content) : esc(m.content)) + '</div>').join('') ||
-        '<p class="hint">' + (l ? 'Conozco la ficha de ' + esc(l.nombre) + ': respuestas del formulario, tareas, notas, historial y cotizaciones.' : 'Conozco el manual de ventas, los sitios, los precios y las condiciones de pago del CRM.') + '</p>';
+        '<p class="hint">' + (l ? 'Conozco la ficha de ' + esc(l.nombre) + ': respuestas del formulario, tareas, notas, historial y cotizaciones.' : (pteam() ? 'Conozco los leads del equipo' : 'Conozco tus leads') + ' en Contactos (nombre, teléfono, email, etapa, tareas y visitas), el manual de ventas, los sitios y las condiciones de pago.') + '</p>';
       bindCopy(log); log.scrollTop = log.scrollHeight;
     };
     paint(); if (!f) return;
@@ -667,7 +667,7 @@
       H.push({ role: 'user', content: q }); const ans = { role: 'assistant', content: 'Pensando…', wait: true }; H.push(ans); paint();
       f.q.value = ''; f.querySelector('button').disabled = true;
       const end = (txt, err) => { ans.content = txt; ans.wait = false; if (err) { ans.err = true; H[H.length - 2].err = true; } f.querySelector('button').disabled = false; paint(); };
-      api('coach_ask', { pregunta: q, lead_id: l ? l.id : '', hist }).then(r => r.ok ? end(r.txt) : end('⚠️ ' + (r.error || 'No se pudo responder'), true)).catch(() => end('⚠️ Sin conexión', true));
+      api('coach_ask', { pregunta: q, lead_id: l ? l.id : '', hist, equipo: pteam() }).then(r => r.ok ? end(r.txt) : end('⚠️ ' + (r.error || 'No se pudo responder'), true)).catch(() => end('⚠️ Sin conexión', true));
     };
     f.onsubmit = e => { e.preventDefault(); send(f.q.value); };
     f.q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 700) { e.preventDefault(); send(f.q.value); } });
