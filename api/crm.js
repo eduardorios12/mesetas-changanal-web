@@ -311,7 +311,7 @@ export default async function handler(req, res) {
 
     // ---------- configuración ----------
     if (a === 'config_save') {
-      const need = { sitios: 'sitios', pago: 'sitios', plantillas: 'plantillas', automatizaciones: 'automatizaciones', campanas: 'campanas', asignacion: 'asignar', empresa: 'config', motivos: 'config' }[d.key];
+      const need = { sitios: 'sitios', pago: 'sitios', plantillas: 'plantillas', automatizaciones: 'automatizaciones', campanas: 'campanas', asignacion: 'asignar', empresa: 'config', motivos: 'config', coach: 'automatizaciones' }[d.key];
       if (!need || !can(me, need)) deny();
       const v = d.value;
       const r = await tx(db => {
@@ -323,6 +323,7 @@ export default async function handler(req, res) {
         if (d.key === 'campanas') c.campanas = (v || []).map(x => ({ id: clean(x.id, 30) || 'c' + rid(3), nombre: clean(x.nombre, 80), canal: CANALES[x.canal] ? x.canal : 'meta', utm: clean(x.utm, 80), inicio: clean(x.inicio, 10), fin: clean(x.fin, 10), inversion: +x.inversion || 0, notas: clean(x.notas, 300) })).filter(x => x.nombre);
         if (d.key === 'asignacion') c.asignacion = { ...c.asignacion, roles: (v?.roles || []).filter(r => ROLES[r]) };
         if (d.key === 'empresa') c.empresa = { email: clean(v?.email, 80), wa: clean(v?.wa, 20), ejecutivo: clean(v?.ejecutivo, 60) };
+        if (d.key === 'coach') c.coach_notas = String(v || '').slice(0, 6000);
         if (d.key === 'motivos') c.motivos = (v || []).map(x => clean(x, 60)).filter(Boolean);
         return { config: c };
       });
