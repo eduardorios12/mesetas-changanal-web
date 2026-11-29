@@ -161,6 +161,8 @@ function upgrade(d) {
   const c = d.config = d.config || {};
   c.sitios = c.sitios || structuredClone(SITIOS);
   c.pago = { ...PAGO, ...(c.pago || {}) };
+  // 2026-11-29: el dueño confirmó pie de 20% + cuotas de crédito directo (antes 30% de borrador). Se aplica una vez.
+  if (!c.pago_v) { if (c.pago.pieDir === 30) c.pago.pieDir = 20; c.pago_v = 1; }
   c.plantillas = c.plantillas || structuredClone(PLANTILLAS);
   PLANTILLAS.forEach(p => { if (!c.plantillas.some(x => x.id === p.id)) c.plantillas.push(structuredClone(p)); });
   c.automatizaciones = c.automatizaciones || structuredClone(AUTOS);
