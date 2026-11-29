@@ -1,1 +1,7 @@
-{"buildCommand": "", "outputDirectory": "dist", "cleanUrls": true, "trailingSlash": false}
+{
+  "buildCommand": "",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "crons": [{ "path": "/api/hook?a=cron", "schedule": "0 12 * * *" }]
+}

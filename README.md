@@ -8,3 +8,9 @@
 ## Publicación
 Vercel publica la carpeta `dist/` tal cual (sin build). Para cambiar el sitio: editar `build.py`/`assets/`, correr
 `python3 build.py && python3 localize.py` (con `imagenes-rescatadas/` a mano) y hacer commit de `dist/`.
+
+## Landing, leads y CRM
+- `/agenda-tu-visita` (landing), `/gracias`, `/crm` y `/brochure/mesetas-changanal-brochure.pdf` viven en `dist/` como archivos a mano (build.py no los toca).
+- `api/` son funciones de Vercel (Node) que guardan los leads en Vercel Blob privado y avisan a Google Sheets, Google Chat, correo y WhatsApp si sus variables existen.
+- Detalle de variables y pasos en `docs/integraciones.md`.
+- CRM completo (usuarios y roles, canales, automatizaciones, cotizaciones, reportes): `docs/crm.md`. La cotización pública para el cliente es `/cotizacion?n=…&k=…`.
