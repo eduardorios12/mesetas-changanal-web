@@ -80,7 +80,7 @@ const PLANTILLAS = [
   { id: 'em_seguimiento', canal: 'email', nombre: 'Seguimiento', asunto: '¿Conversamos, {{nombre}}?', texto: 'Hola {{nombre}}:\n\nQuería saber si pudiste revisar la información de Mesetas Changanal. Quedan pocos sitios disponibles y me encantaría mostrártelos en persona.\n\n{{vendedor}}\nMesetas Changanal · {{vendedor_tel}}' },
 ];
 // ---------- manual de ventas (cadencia del asistente). Se agregan una vez a las bases existentes (config.playbook_v) ----------
-const OFERTA = 'quedan solo 5 sitios y tenemos un beneficio para los últimos, desde $58 millones';
+const OFERTA = 'quedan solo 5 sitios y tenemos un beneficio para los últimos, desde $58 millones de pesos';
 const PB_PLANTILLAS = [
   { id: 'pb_hola', canal: 'whatsapp', nombre: 'Día 0: primer contacto', texto: `Hola {{nombre}}, soy {{vendedor}} de Mesetas Changanal, en Playa Grande de Tongoy. Estoy aquí para darte toda la información. ¿Te acomoda que te llame hoy? ¿Ya conoces las parcelas de Changanal? Te cuento que ${OFERTA}.` },
   { id: 'pb_dia1', canal: 'whatsapp', nombre: 'Día 1: segundo intento', texto: 'Hola {{nombre}}, ayer intenté ubicarte. No son parcelas comunes: son sitios de más de 5.000 m² frente al mar, junto al humedal, diseñados para cuidar el paisaje y vivir en comunidad. Quedan solo 5. ¿A qué hora te puedo llamar? Son 5 minutos.' },
