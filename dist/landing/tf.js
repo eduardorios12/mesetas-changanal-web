@@ -102,7 +102,7 @@
     side.style.backgroundImage = "url('" + IMG + n.img + "')";
     side.innerHTML = '<div class="tf-nut"><img class="tf-nut-img" src="' + IMG + n.img + '" alt=""><div class="tf-nut-t"><p class="kicker">' + n.k + '</p><h3>' + n.h + '</h3><p>' + n.p + '</p>' +
       (n.li ? '<ul>' + n.li.map(function (x) { return '<li><span>' + x[0] + '</span>' + x[1] + '</li>'; }).join('') + '</ul>' : '') +
-      (n.vid ? '<a class="tf-vid" href="#video" data-video data-ev="video_form"><i></i>Ver video · 1:28</a>' : '') +
+      (n.vid ? '<a class="tf-vid" href="#video" data-video data-ev="video_form"><i></i>Ver video · 1:30</a>' : '') +
       '<div class="tf-scarce"><div class="hexes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>Quedan 5 sitios · desde $58 M</div></div>';
   }
   var TOTAL = 12;
