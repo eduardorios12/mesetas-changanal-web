@@ -1,10 +1,11 @@
 // Utilidades compartidas: calificación, etiquetas, envíos (Sheets, Chat, correo, WhatsApp) y helpers HTTP.
 import crypto from 'node:crypto';
+import { PROYECTO, PTS, BONO, LABEL } from './_proyecto.js';
 
 export const ETAPAS = ['nuevo', 'contactado', 'visita_agendada', 'visito', 'negociacion', 'reserva', 'vendido', 'perdido'];
 export const ETAPA_N = { nuevo: 'Nuevo', contactado: 'Contactado', visita_agendada: 'Visita agendada', visito: 'Visitó', negociacion: 'Negociación', reserva: 'Reserva / promesa', vendido: 'Vendido', perdido: 'Perdido' };
 export const CANALES = { web: 'Formulario web', meta: 'Formulario Meta', whatsapp: 'WhatsApp', telefono: 'Teléfono', presencial: 'Presencial', referido: 'Referido', portal: 'Portal inmobiliario', instagram: 'Instagram', email: 'Correo', evento: 'Evento / feria', otro: 'Otro' };
-export const BASE = () => process.env.PUBLIC_URL || 'https://mesetas-changanal-web.vercel.app';
+export const BASE = () => process.env.PUBLIC_URL || PROYECTO.url;
 
 export function newId(p = '') {
   const d = new Date(); const z = n => String(n).padStart(2, '0');
@@ -12,33 +13,15 @@ export function newId(p = '') {
 }
 // Brochure personal (api/brochure.js): link firmado por lead, para WhatsApp, correo y plantillas.
 export const brochureKey = id => crypto.createHmac('sha256', process.env.CRM_SECRET || process.env.CRM_PASSWORD || 'chg').update('br:' + id).digest('hex').slice(0, 16);
-export const brochureUrl = l => (l && l.id && l.id !== 'sin-guardar' ? `${BASE()}/api/brochure?id=${l.id}&k=${brochureKey(l.id)}` : BASE() + '/brochure/mesetas-changanal-brochure.pdf');
+export const brochureUrl = l => (l && l.id && l.id !== 'sin-guardar' ? `${BASE()}/api/brochure?id=${l.id}&k=${brochureKey(l.id)}` : BASE() + PROYECTO.brochure);
 export const rid = (n = 6) => crypto.randomBytes(n).toString('hex');
 
-// ---------- calificación ----------
-const PTS = {
-  plazo: { '0-3': 35, '3-6': 25, '6-12': 12, explorando: 0 },
-  pago: { contado: 30, credito_hipotecario: 20, financiamiento_directo: 18, venta_propiedad: 12, no_se: 4 },
-  presupuesto: { mas_80: 25, '60_80': 22, hasta_60: 10, por_definir: 6 },
-  visita: { este_fin_de_semana: 10, proxima_semana: 8, este_mes: 5, videollamada: 3 },
-};
-const BONO = { conoce_changanal: { visitado: 5, redes: 2 }, sueno: { si_siempre: 3 } };
+// ---------- calificación (puntajes y etiquetas en _proyecto.js) ----------
 export function score(l) {
   const s = Math.min(100, Object.keys(PTS).reduce((t, k) => t + (PTS[k][l[k]] || 0), 0) + Object.keys(BONO).reduce((t, k) => t + (BONO[k][l[k]] || 0), 0));
   return { puntaje: s, temperatura: s >= 70 ? 'caliente' : s >= 45 ? 'tibio' : 'frio' };
 }
-export const LABEL = {
-  uso: { vivir: 'Vivir todo el año', segunda_vivienda: 'Segunda vivienda', inversion: 'Inversión' },
-  plazo: { '0-3': '0 a 3 meses', '3-6': '3 a 6 meses', '6-12': '6 a 12 meses', explorando: 'Solo mirando' },
-  pago: { contado: 'Contado', credito_hipotecario: 'Crédito hipotecario', financiamiento_directo: 'Pie 20% + cuotas (crédito directo)', venta_propiedad: 'Venta de otra propiedad', no_se: 'No sabe aún' },
-  presupuesto: { hasta_60: 'Hasta $60 M', '60_80': '$60 a $80 M', mas_80: 'Más de $80 M', por_definir: 'Por definir' },
-  visita: { este_fin_de_semana: 'Este fin de semana', proxima_semana: 'Próxima semana', este_mes: 'Este mes', videollamada: 'Videollamada' },
-  sueno: { si_siempre: 'Sí, desde siempre', si: 'Sí, alguna vez', no: 'No tanto' },
-  conoce_tongoy: { seguido: 'Sí, va seguido', alguna_vez: 'Ha ido alguna vez', no: 'No lo conoce' },
-  escucho_tongoy: { si: 'Le suena', no: 'Nunca' },
-  conoce_playa: { si: 'Sí', no: 'Todavía no' },
-  conoce_changanal: { visitado: 'Lo visitó', redes: 'Lo vio en redes/web', no: 'No lo conocía' },
-};
+export { LABEL };
 export const lbl = (k, v) => (LABEL[k] && LABEL[k][v]) || v || '';
 
 // ---------- normalización ----------
@@ -88,14 +71,14 @@ export async function toChat(text) {
 }
 export function chatLead(l) {
   const ico = { caliente: '🔥', tibio: '🌤️', frio: '❄️' }[l.temperatura] || '';
-  return `${ico} *Nuevo lead Changanal* (${l.temperatura}) · ${CANALES[l.canal] || l.canal}\n${resumen(l)}\nWhatsApp: https://wa.me/${String(l.telefono).replace(/\D/g, '')}\nCRM: ${BASE()}/crm#${l.id}`;
+  return `${ico} *Nuevo lead ${PROYECTO.corto}* (${l.temperatura}) · ${CANALES[l.canal] || l.canal}\n${resumen(l)}\nWhatsApp: https://wa.me/${String(l.telefono).replace(/\D/g, '')}\nCRM: ${BASE()}/crm#${l.id}`;
 }
 // Correo con Resend. `to` puede ser string o lista.
 export async function sendEmail({ to, subject, text, html, replyTo }) {
   const key = process.env.RESEND_API_KEY; if (!key) return 'off';
   const r = await post('https://api.resend.com/emails', {
-    from: process.env.EMAIL_FROM || 'Mesetas Changanal <onboarding@resend.dev>', to: Array.isArray(to) ? to : String(to).split(','),
-    subject, text, html, reply_to: replyTo || process.env.EMAIL_REPLY_TO || 'ventas@changanal.cl',
+    from: process.env.EMAIL_FROM || `${PROYECTO.nombre} <onboarding@resend.dev>`, to: Array.isArray(to) ? to : String(to).split(','),
+    subject, text, html, reply_to: replyTo || process.env.EMAIL_REPLY_TO || PROYECTO.email,
   }, { Authorization: 'Bearer ' + key });
   if (!r.ok) throw new Error('Resend: ' + (await r.text()).slice(0, 200));
   return 'ok';
@@ -124,8 +107,8 @@ export async function sendWhatsAppText(tel, text) {
 }
 export async function sendBrochure(l) {
   return sendWhatsAppTemplate(l.telefono, {
-    template: process.env.WHATSAPP_TEMPLATE || 'brochure_changanal', params: [(l.nombre || '').split(' ')[0] || 'hola'],
-    doc: { link: process.env.BROCHURE_URL || brochureUrl(l), filename: `Mesetas-Changanal-${((l.nombre || '').split(' ')[0] || 'brochure').normalize('NFD').replace(/[^\w-]/g, '')}.pdf` },
+    template: process.env.WHATSAPP_TEMPLATE || PROYECTO.plantillaWhatsApp, params: [(l.nombre || '').split(' ')[0] || 'hola'],
+    doc: { link: process.env.BROCHURE_URL || brochureUrl(l), filename: `${PROYECTO.archivo}-${((l.nombre || '').split(' ')[0] || 'brochure').normalize('NFD').replace(/[^\w-]/g, '')}.pdf` },
   });
 }
 

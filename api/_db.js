@@ -5,6 +5,7 @@ import { put, get, head, list } from '@vercel/blob';
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { ETAPAS, ETAPA_N, CANALES, newId, rid, score, clean, normTel, normMail, today } from './_lib.js';
+import { PROYECTO, SITIOS, PAGO, PLANTILLAS, PB_PLANTILLAS, CAL, MOTIVOS } from './_proyecto.js';
 
 const PATH = 'crm/db.json';
 const LOCAL = process.env.CRM_LOCAL_DB;
@@ -56,46 +57,7 @@ export async function backup() {
   return 'ok';
 }
 
-// ---------- estructura inicial ----------
-const SITIOS = [
-  { id: '77-03', sector: 'Nor/Poniente', m2: 6364.71, uf: 1750, plano: 'p77', x: 58.6, y: 58 },
-  { id: '77-04', sector: 'Nor/Poniente', m2: 6366.57, uf: 1750, plano: 'p77', x: 60.3, y: 71 },
-  { id: '77-05', sector: 'Nor/Poniente', m2: 5853.98, uf: 1600, plano: 'p77', x: 66.5, y: 82 },
-  { id: '78-12', sector: 'Norte', m2: 7766.56, uf: 1669, plano: 'p78', x: 35.9, y: 28.4 },
-  { id: '81-04', sector: 'Humedal', m2: 5117.90, uf: 2411, plano: 'p81', x: 69.5, y: 32.9 },
-  { id: '81-05', sector: 'Humedal', m2: 5491.87, uf: 2459, plano: 'p81', x: 64.4, y: 56.4 },
-].map(s => ({ ...s, estado: 'disponible' }));
-const PAGO = { uf: 41400, validez: 15, reserva: 50, dcto: 5, pieHip: 30, tasaHip: 4.5, aniosHip: 20, pieDir: 20, cuotasDir: 36, tasaDir: 0, borrador: true, dctoMaxVendedor: 5 };
-const PLANTILLAS = [
-  { id: 'wa_bienvenida', canal: 'whatsapp', nombre: 'Primer contacto', texto: 'Hola {{nombre}}, te saluda {{vendedor}} de Mesetas Changanal. Recibimos tu interés en los últimos sitios frente a Playa Grande de Tongoy. Te dejo el brochure: {{brochure}} ¿Qué día te acomoda venir a conocerlos?' },
-  { id: 'wa_confirmar', canal: 'whatsapp', nombre: 'Confirmar visita', texto: 'Hola {{nombre}}, te confirmo tu visita a Mesetas Changanal el {{fecha_visita}} a las {{hora_visita}}. Te esperamos en la sala de ventas, km 6 camino a Puerto Aldea desde Tongoy. Ubicación: {{mapa}}' },
-  { id: 'wa_recordatorio', canal: 'whatsapp', nombre: 'Recordatorio de visita', texto: 'Hola {{nombre}}, te recuerdo que mañana nos vemos en Mesetas Changanal a las {{hora_visita}}. Cualquier cosa me escribes por aquí. ¡Nos vemos! Ubicación: {{mapa}}' },
-  { id: 'wa_seguimiento', canal: 'whatsapp', nombre: 'Seguimiento', texto: 'Hola {{nombre}}, ¿cómo estás? Quería saber si pudiste revisar el brochure de Mesetas Changanal. Quedan muy pocos sitios y me encantaría mostrártelos. ¿Te acomoda agendar una visita esta semana?' },
-  { id: 'wa_postvisita', canal: 'whatsapp', nombre: 'Después de la visita', texto: 'Hola {{nombre}}, gracias por visitarnos en Mesetas Changanal. ¿Qué te pareció? Si quieres, te preparo la cotización del sitio que más te gustó con las alternativas de pago.' },
-  { id: 'wa_cotizacion', canal: 'whatsapp', nombre: 'Enviar cotización', texto: 'Hola {{nombre}}, te envío la cotización del sitio {{sitio}} de Mesetas Changanal: {{link_cotizacion}} Quedo atento a tus preguntas.' },
-  { id: 'wa_seg_cotizacion', canal: 'whatsapp', nombre: 'Seguimiento de cotización', texto: 'Hola {{nombre}}, ¿pudiste revisar la cotización del sitio {{sitio}}? Si te sirve, conversamos las alternativas de pago o te muestro otro sitio. {{link_cotizacion}}' },
-  { id: 'wa_reactivar', canal: 'whatsapp', nombre: 'Reactivar', texto: 'Hola {{nombre}}, soy {{vendedor}} de Mesetas Changanal. Hace un tiempo conversamos sobre los sitios frente a Playa Grande. Tenemos novedades y quería saber si sigues buscando tu lugar junto al mar.' },
-  { id: 'em_bienvenida', canal: 'email', nombre: 'Bienvenida con brochure', asunto: '{{nombre}}, tu brochure de Mesetas Changanal', texto: 'Hola {{nombre}}:\n\nGracias por tu interés en Mesetas Changanal, en Playa Grande de Tongoy. Aquí tienes el brochure con los sitios disponibles, el master plan y las alternativas de pago:\n{{brochure}}\n\nLa mejor forma de conocer el proyecto es caminarlo. ¿Qué día te acomoda visitarnos? Respóndeme este correo o escríbeme por WhatsApp al {{vendedor_tel}}.\n\nUn saludo,\n{{vendedor}}\nMesetas Changanal' },
-  { id: 'em_cotizacion', canal: 'email', nombre: 'Cotización', asunto: 'Cotización sitio {{sitio}} · Mesetas Changanal', texto: 'Hola {{nombre}}:\n\nTe envío la cotización del sitio {{sitio}}. Puedes verla e imprimirla aquí:\n{{link_cotizacion}}\n\nQuedo atento a tus preguntas.\n\n{{vendedor}}\nMesetas Changanal · {{vendedor_tel}}' },
-  { id: 'em_seguimiento', canal: 'email', nombre: 'Seguimiento', asunto: '¿Conversamos, {{nombre}}?', texto: 'Hola {{nombre}}:\n\nQuería saber si pudiste revisar la información de Mesetas Changanal. Quedan pocos sitios disponibles y me encantaría mostrártelos en persona.\n\n{{vendedor}}\nMesetas Changanal · {{vendedor_tel}}' },
-];
-// ---------- manual de ventas (cadencia del asistente). Se agregan una vez a las bases existentes (config.playbook_v) ----------
-const OFERTA = 'quedan solo 5 sitios y tenemos un beneficio para los últimos, desde $58 millones de pesos';
-const PB_PLANTILLAS = [
-  { id: 'pb_hola', canal: 'whatsapp', nombre: 'Día 0: primer contacto', texto: `Hola {{nombre}}, soy {{vendedor}} de Mesetas Changanal, en Playa Grande de Tongoy. Estoy aquí para darte toda la información. ¿Te acomoda que te llame hoy? ¿Ya conoces las parcelas de Changanal? Te cuento que ${OFERTA}.` },
-  { id: 'pb_dia1', canal: 'whatsapp', nombre: 'Día 1: segundo intento', texto: 'Hola {{nombre}}, ayer intenté ubicarte. No son parcelas comunes: son sitios de más de 5.000 m² frente al mar, junto al humedal, diseñados para cuidar el paisaje y vivir en comunidad. Quedan solo 5. ¿A qué hora te puedo llamar? Son 5 minutos.' },
-  { id: 'pb_dia4', canal: 'whatsapp', nombre: 'Día 4: último intento', texto: 'Hola {{nombre}}, te escribo por última vez para no molestarte. Si todavía sueñas con un lugar frente al mar en Tongoy, me encantaría mostrarte Changanal. Te dejo el brochure: {{brochure}} Cuando quieras, me escribes por aquí y te llamo.' },
-  { id: 'pb_brochure', canal: 'whatsapp', nombre: 'Brochure y cotización', texto: 'Gracias por la conversación, {{nombre}}. Te dejo el brochure de Mesetas Changanal: {{brochure}} Te preparo la cotización con la forma de pago que me comentaste y te la envío por aquí.' },
-  { id: 'pb_gracias', canal: 'whatsapp', nombre: 'Día libre +1: gracias', texto: 'Hola {{nombre}}, gracias por interesarte en Changanal. Te cuento que estoy gestionando todas tus preguntas y te respondo apenas tenga todo. Nos vamos a ver pronto en el proyecto. ¿Qué día te acomoda venir a conocerlo?' },
-  { id: 'pb_rec_llamada', canal: 'whatsapp', nombre: 'Día antes de la llamada', texto: 'Hola {{nombre}}, acuérdate que mañana {{hora_llamada}} te llamo para que sigamos conversando de las maravillosas parcelas de Changanal. ¡Hablamos!' },
-  { id: 'pb_vis3', canal: 'whatsapp', nombre: 'Visita: 3 días antes', texto: 'Hola {{nombre}}, te recuerdo que en 3 días, el {{fecha_visita}} a las {{hora_visita}}, tienes tu visita a Mesetas Changanal. Nos juntamos en la sala de ventas, km 6 camino a Puerto Aldea: {{mapa}} El día antes te pido que me confirmes por aquí.' },
-  { id: 'pb_vis1', canal: 'whatsapp', nombre: 'Visita: confirmar el día antes', texto: 'Hola {{nombre}}, mañana a las {{hora_visita}} nos vemos en Changanal. ¿Me confirmas por aquí que sigue en pie? Ubicación: {{mapa}}' },
-  { id: 'pb_vis0', canal: 'whatsapp', nombre: 'Visita: voy saliendo', texto: 'Hola {{nombre}}, voy saliendo al proyecto. Acuérdate que tenemos visita a las {{hora_visita}}. Te llamo en 5 minutos más.' },
-  { id: 'pb_postvisita', canal: 'whatsapp', nombre: 'Después de la visita', texto: 'Hola {{nombre}}, gracias por venir a Changanal. ¿Qué te pareció? Me quedé pensando en el sitio que más te gustó: te lo puedo dejar reservado hoy mismo para que nadie más lo tome mientras lo decides. ¿Lo conversamos?' },
-  { id: 'pb_seg_reserva', canal: 'whatsapp', nombre: 'Seguimiento para reservar', texto: 'Hola {{nombre}}, ¿pudiste pensarlo? Como quedan solo 5 sitios, te recomiendo dejar reservado el {{sitio}}: la reserva dura 1 mes y en ese tiempo vemos con calma el pie y la promesa. ¿Te ayudo a hacerla hoy?' },
-  { id: 'pb_reserva', canal: 'whatsapp', nombre: 'Reserva confirmada', texto: '¡Felicitaciones, {{nombre}}! Tu sitio {{sitio}} en Mesetas Changanal quedó reservado. Te envío el comprobante de reserva. La reserva dura 1 mes y en ese mes preparamos la escritura, pagas el pie y seguimos con la promesa o la escrituración. Cualquier duda, aquí estoy.' },
-  { id: 'pb_referido', canal: 'whatsapp', nombre: 'Fidelización: referido', texto: 'Hola {{nombre}}, ¿cómo vas con tu sitio en Changanal? Te quería contar que tenemos una promoción: si me das el dato de un amigo o familiar al que le pueda interesar y él cierra, te podemos entregar un beneficio para que avances rápido con tu proyecto. ¿Se te ocurre alguien?' },
-];
+// ---------- estructura inicial: sitios, pago y plantillas vienen de _proyecto.js ----------
 const PB_AUTOS = [
   { id: 'pb_d0', nombre: 'Manual · Lead nuevo: día 0, día 1 y día 4 hasta lograr contacto', activa: true, trigger: 'lead_nuevo', filtro: { canal: ['web', 'meta', 'instagram', 'portal', 'whatsapp', 'referido', 'email', 'evento', 'otro'] }, detener: true,
     pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_hola' }, { espera: 0, accion: 'tarea', tipo: 'llamar', txt: 'Día 0: llamar hasta lograr contacto telefónico' },
@@ -174,9 +136,9 @@ function upgrade(d) {
   }
   c.campanas = c.campanas || [];
   c.asignacion = c.asignacion || { roles: ['vendedor'], ultimo: '' };
-  c.autor = { nombre: 'Eduardo Ríos', lema: 'Sistema de crecimiento inmobiliario', ...(c.autor || {}) }; if (!c.autor.instagram) c.autor.instagram = 'eduardo_rios_pro';
-  c.empresa = { email: 'ventas@changanal.cl', wa: '+56 9 2376 8485', ejecutivo: 'Mauricio Vega', ...(c.empresa || {}) };
-  c.motivos = c.motivos || ['Precio', 'Financiamiento', 'Ubicación / distancia', 'Compró en otro proyecto', 'No responde', 'Solo cotizaba', 'Otro'];
+  c.autor = { nombre: PROYECTO.autor.nombre, lema: PROYECTO.autor.lema, ...(c.autor || {}) }; if (!c.autor.instagram) c.autor.instagram = PROYECTO.autor.instagram;
+  c.empresa = { email: PROYECTO.email, wa: PROYECTO.whatsapp, ejecutivo: PROYECTO.ejecutivo, ...(c.empresa || {}) };
+  c.motivos = c.motivos || [...MOTIVOS];
   return d;
 }
 export function fixLead(l) {
@@ -239,7 +201,6 @@ export function setEtapa(l, e, autor) {
 export function findDup(db, tel, mail) {
   return db.leads.find(l => (tel && l.telefono === tel) || (mail && l.email && l.email === mail));
 }
-const CAL = ['uso', 'plazo', 'pago', 'presupuesto', 'visita', 'sueno', 'conoce_tongoy', 'escucho_tongoy', 'conoce_playa', 'conoce_changanal'];
 // Crea un lead o, si ya existe por teléfono o email, suma el nuevo contacto a su ficha. Devuelve { lead, nuevo }.
 export function upsertLead(db, d, { canal = 'otro', autor, txt } = {}) {
   const now = new Date().toISOString();

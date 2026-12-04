@@ -1,4 +1,4 @@
-/* CRM Mesetas Changanal: leads de todos los canales, pipeline, tareas, agenda, cotizaciones, reportes,
+/* CRM inmobiliario (matriz; los datos del proyecto vienen de api/_proyecto.js): leads de todos los canales, pipeline, tareas, agenda, cotizaciones, reportes,
    automatizaciones y usuarios con roles. Habla con /api/crm. */
 (function () {
   'use strict';
@@ -37,7 +37,9 @@
   const QE = { borrador: 'Borrador', por_aprobar: 'Por aprobar', enviada: 'Enviada', vista: 'Vista por el cliente', aceptada: 'Aceptada', rechazada: 'Rechazada', vencida: 'Vencida', anulada: 'Anulada' };
   const SE = { disponible: 'Disponible', reservado: 'Reservado', vendido: 'Vendido', bloqueado: 'Bloqueado' };
   const COLORS = ['#ff9966', '#2b446c', '#3f9b6b', '#6c9bb5', '#f0a33a', '#8d6cb5', '#c8602f', '#8d8d8d', '#2b2e35', '#b5a26c', '#5e5b58'];
-  const MAPS = 'https://maps.google.com/?q=-30.2994552,-71.5289356';
+  // Datos del proyecto (vienen de api/_proyecto.js al entrar). Lo de aquí es solo el respaldo antes de iniciar sesión.
+  const PRY = () => (S && S.proyecto) || { nombre: 'Mesetas Changanal', corto: 'Changanal', dueno: 'Eduardo', logo: '/img/general/logo-white.png', preguntas: {}, manual: [] };
+  const MAPS_DEF = 'https://maps.google.com/?q=-30.2994552,-71.5289356';
 
   let S = null, view = ls.get('view', 'inicio'), calM = new Date(); calM.setDate(1);
   const F = ls.get('filtros', {}); const saveF = () => ls.set('filtros', F);
@@ -65,7 +67,7 @@
   function despedida() {
     $('#app').hidden = true; $('#login').hidden = false; $('#lf').hidden = true; $('#sf').hidden = true;
     const b = $('#bye'); b.hidden = false;
-    b.innerHTML = '<img src="/img/general/logo-white.png" alt="Mesetas Changanal"><h1>¡Buen trabajo hoy!</h1>' +
+    b.innerHTML = '<img src="' + esc(PRY().logo) + '" alt="' + esc(PRY().nombre) + '"><h1>¡Buen trabajo hoy!</h1>' +
       '<p>Cada llamada y cada visita acercan a una familia a vivir frente al mar.</p>' +
       '<div class="byeautor"><small>Este CRM es parte del</small><b>' + esc(AUTOR.lema) + '</b><span>creado por ' + esc(AUTOR.nombre) + '</span></div>' +
       (AUTOR.instagram ? '<a class="btn igbtn" href="' + igUrl() + '" target="_blank" rel="noopener">' + IG_SVG + ' Sigue a ' + esc(AUTOR.nombre.split(' ')[0]) + ' en Instagram</a><p class="lnote">Ideas, ventas y proyectos inmobiliarios. Un like ayuda mucho 🙌</p>' : '') +
@@ -115,14 +117,14 @@
     const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1), android = /android/i.test(ua);
     const chromeIOS = ios && /crios/i.test(ua), movil = ios || android, url = location.origin + '/crm';
     const pasos = {
-      iphone: ['Abre <b>' + esc(url) + '</b> en <b>Safari</b> (o Chrome) en tu iPhone.', 'Toca <b>Compartir</b>: el cuadrado con la flecha hacia arriba (' + (chromeIOS ? 'en Chrome está arriba, junto a la dirección' : 'abajo al centro en Safari') + ').', 'Baja y toca <b>Agregar a inicio</b>, y luego <b>Agregar</b>.', 'Abre el CRM desde el ícono de Changanal en tu pantalla de inicio: se ve a pantalla completa, como una app.'],
+      iphone: ['Abre <b>' + esc(url) + '</b> en <b>Safari</b> (o Chrome) en tu iPhone.', 'Toca <b>Compartir</b>: el cuadrado con la flecha hacia arriba (' + (chromeIOS ? 'en Chrome está arriba, junto a la dirección' : 'abajo al centro en Safari') + ').', 'Baja y toca <b>Agregar a inicio</b>, y luego <b>Agregar</b>.', 'Abre el CRM desde el ícono de ' + esc(PRY().corto) + ' en tu pantalla de inicio: se ve a pantalla completa, como una app.'],
       android: ['Abre <b>' + esc(url) + '</b> en <b>Chrome</b> en tu Android.', 'Toca el menú <b>⋮</b> (arriba a la derecha) y luego <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.', 'Confirma con <b>Instalar</b>. Queda el ícono de Changanal junto a tus apps.'],
-      pc: ['En Chrome o Edge, toca el ícono <b>Instalar</b> que aparece a la derecha de la barra de direcciones (o menú <b>⋮</b> › <b>Instalar CRM Mesetas Changanal</b>).', 'En Safari del Mac: menú <b>Archivo</b> › <b>Agregar al Dock</b>.'],
+      pc: ['En Chrome o Edge, toca el ícono <b>Instalar</b> que aparece a la derecha de la barra de direcciones (o menú <b>⋮</b> › <b>Instalar CRM ' + esc(PRY().nombre) + '</b>).', 'En Safari del Mac: menú <b>Archivo</b> › <b>Agregar al Dock</b>.'],
     };
     const lista = k => '<ol class="ipasos">' + pasos[k].map(x => '<li>' + x + '</li>').join('') + '</ol>';
     const qr = !movil ? '<div class="iqr"><img src="/img/app/qr-crm.svg" alt="Código QR del CRM"><p>Escanea con la cámara de tu celular para abrir el CRM y sigue los pasos de abajo.</p></div>' : '';
     const ya = promptInst ? '<p><button class="btn" id="instYa">Instalar ahora</button></p>' : '';
-    const d = modal('<h2>📲 Instalar el CRM en tu celular</h2><p class="hint">Queda como una app: con el ícono de Changanal, a pantalla completa y con el asistente a un toque. No ocupa espacio ni se descarga de una tienda.</p>' + ya + qr +
+    const d = modal('<h2>📲 Instalar el CRM en tu celular</h2><p class="hint">Queda como una app: con el ícono de ' + esc(PRY().corto) + ', a pantalla completa y con el asistente a un toque. No ocupa espacio ni se descarga de una tienda.</p>' + ya + qr +
       (ios ? '<h4>En tu iPhone</h4>' + lista('iphone') : android ? '<h4>En tu Android</h4>' + lista('android') :
         '<h4>iPhone</h4>' + lista('iphone') + '<h4>Android</h4>' + lista('android') + '<h4>En este computador</h4>' + lista('pc')) +
       '<p class="hint">Cada vendedor entra con su propio email y contraseña. Para cerrar la app basta con salir de ella; los datos siempre están en el CRM, no en el teléfono.</p>');
@@ -775,29 +777,17 @@
     return { ok: !!syn, on: get, set: v => { try { localStorage.setItem(K, v ? '1' : '0'); } catch (e) {} }, decir, callar, unlock, mic, fillSel, elegir };
   })();
   function chatModal(l) { const b = modal('<h2>✦ Asistente · ' + esc(l.nombre) + '</h2><div class="cbox"></div>', true); chatUI($('.cbox', b), l); }
-  const MANUAL = [
-    ['Datos de contacto', 'El asistente lee primero el nombre, teléfono y email de cada cliente en Contactos y da la pauta con ellos: "Llama a Eduardo al +56 9 …". Si falta el teléfono propone email, y avisa qué dato falta.'],
-    ['El nombre', 'Cada lead llega con el nombre que escribió en el formulario. El asistente lo saluda siempre por su primer nombre en mensajes, guiones y en la pauta.'],
-    ['Regla de oro', 'Atención rápida y efectiva. Lo primero es lograr un contacto telefónico, el mismo día.'],
-    ['Día 0', 'WhatsApp + llamada: "¿Quieres que te llame? ¿Conoces Changanal? Quedan solo 5, desde $58 millones de pesos". Elevar valor: no son parcelas comunes.'],
-    ['Día 1 y día 4', 'Si no contestó: otra vez WhatsApp (mensaje distinto) + llamada el día 1. Último intento el día 4 y luego seguimiento suave cada 7 días.'],
-    ['Al contestar', 'Brochure por WhatsApp + cotización con el financiamiento que pidió. Un día libre y al siguiente: "gracias por interesarte, estoy gestionando tus preguntas".'],
-    ['Llamada agendada', 'Créala como tarea "Llamar" con fecha y hora. El día antes queda listo el recordatorio por WhatsApp.'],
-    ['Visita', 'Al agendar: confirmar lugar y hora. 3 días antes: recordatorio. 1 día antes: pedir confirmación. El día: "voy saliendo, te llamo en 5 minutos".'],
-    ['Después de la visita', 'Qué sitio le gustó, manejar objeciones y ofrecer la reserva de inmediato (con promoción si hace falta).'],
-    ['Reserva', 'Comprobante de reserva. Dura 1 mes: en ese mes escritura, pie y promesa o escrituración.'],
-    ['Fidelización', 'Pedir un referido: si su amigo cierra, un beneficio para avanzar con su proyecto.'],
-    ['Disciplina', 'Cada tarea cumplida se marca como hecha con una nota. Lo no marcado pasa a mañana y le llega al dueño.'],
-  ];
+  const MANUAL = () => PRY().manual || [];
+
   // El manual y el entrenamiento solo los ven el dueño, administración y jefatura; los vendedores ven el chat con las recomendaciones.
   const verManual = () => ['admin', 'dueno', 'jefatura'].indexOf(S.me.rol) > -1;
   function asistente(m) {
     if (!verManual()) {
-      m.innerHTML = '<div class="card asis1"><h3>✦ Pregúntale al asistente</h3><p class="hint">Recomendaciones de Eduardo para tus clientes: a quién llamar primero, qué decirle y cómo avanzar hacia la visita y la reserva.</p><div class="cbox"></div></div>';
+      m.innerHTML = '<div class="card asis1"><h3>✦ Pregúntale al asistente</h3><p class="hint">Recomendaciones de ' + esc(PRY().dueno) + ' para tus clientes: a quién llamar primero, qué decirle y cómo avanzar hacia la visita y la reserva.</p><div class="cbox"></div></div>';
       return chatUI($('.cbox', m), null);
     }
     m.innerHTML = '<div class="grid2 asis"><div class="card"><h3>✦ Pregúntale al asistente</h3><div class="cbox"></div></div>' +
-      '<div class="card"><h3>El manual de ventas' + (can('automatizaciones') ? ' <a href="#/automatizaciones">editar reglas</a>' : '') + '</h3><dl class="manual">' + MANUAL.map(x => '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>').join('') + '</dl>' +
+      '<div class="card"><h3>El manual de ventas' + (can('automatizaciones') ? ' <a href="#/automatizaciones">editar reglas</a>' : '') + '</h3><dl class="manual">' + MANUAL().map(x => '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>').join('') + '</dl>' +
       '<p class="hint">La cadencia corre sola: el CRM crea cada día las tareas con el WhatsApp listo para enviar.</p>' +
       '<p class="hint">Solo tú, administración y jefatura ven el manual y el entrenamiento. Los vendedores solo ven las recomendaciones, presentadas como consejos de Eduardo.</p>' +
       (verManual() ? '<h4>Entrena al asistente</h4><p class="hint">Escribe aquí, con tus palabras, lo que el asistente debe saber o hacer siempre: frases que te gustan, objeciones típicas y cómo responderlas, promociones vigentes, lo que nunca debe decir. Se aplica de inmediato en la pauta y en los consejos de todo el equipo.</p>' +
@@ -815,13 +805,13 @@
   function fill(txt, l, q) {
     const v = S.users.find(u => u.id === l.responsable_id) || S.me;
     q = q || S.quotes.filter(x => x.lead_id === l.id && x.estado !== 'anulada').slice(-1)[0];
-    const V = { nombre: (l.nombre || '').split(' ')[0], nombre_completo: l.nombre, vendedor: v.nombre, vendedor_tel: v.telefono || S.config.empresa.wa, sitio: q ? q.sitio_id : l.sitio || '', fecha_visita: l.visita_fecha ? new Date(l.visita_fecha + 'T12:00').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }) : '[día]', hora_visita: l.visita_hora || '[hora]', brochure: location.origin + '/brochure/mesetas-changanal-brochure.pdf', mapa: MAPS, link_cotizacion: q ? qLink(q) : '' };
+    const V = { nombre: (l.nombre || '').split(' ')[0], nombre_completo: l.nombre, vendedor: v.nombre, vendedor_tel: v.telefono || S.config.empresa.wa, sitio: q ? q.sitio_id : l.sitio || '', fecha_visita: l.visita_fecha ? new Date(l.visita_fecha + 'T12:00').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }) : '[día]', hora_visita: l.visita_hora || '[hora]', brochure: location.origin + (PRY().brochure || '/brochure/mesetas-changanal-brochure.pdf'), mapa: (PRY().mapa || MAPS_DEF), link_cotizacion: q ? qLink(q) : '' };
     return String(txt || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => V[k] == null ? '' : V[k]);
   }
   function gcal(l) {
     if (!l.visita_fecha) return '';
     const h = (l.visita_hora || '11:00').replace(':', ''), d = l.visita_fecha.replace(/-/g, ''), end = String(Math.min(2359, +h + 100)).padStart(4, '0');
-    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Visita Changanal · ' + l.nombre) + '&dates=' + d + 'T' + h + '00/' + d + 'T' + end + '00&ctz=America/Santiago&location=' + encodeURIComponent('Sala de ventas Mesetas Changanal, km 6 camino a Puerto Aldea, Tongoy') + '&details=' + encodeURIComponent(l.telefono + ' · ' + l.email);
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Visita ' + PRY().corto + ' · ' + l.nombre) + '&dates=' + d + 'T' + h + '00/' + d + 'T' + end + '00&ctz=America/Santiago&location=' + encodeURIComponent(PRY().sala || '') + '&details=' + encodeURIComponent(l.telefono + ' · ' + l.email);
   }
   function openLead(id) {
     const l = byId(id); if (!l) return toast('Ese lead no existe o no está asignado a ti');
@@ -851,7 +841,7 @@
       inp('valor', 'Valor del negocio (UF)', l.valor) + (l.etapa === 'perdido' ? '<label>Motivo de pérdida<select name="motivo_perdida"' + (ed ? '' : ' disabled') + '>' + S.config.motivos.map(x => '<option' + (x === l.motivo_perdida ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label>' : '') +
       selF('uso', 'Uso', S.labels.uso, l.uso) + selF('plazo', 'Plazo', S.labels.plazo, l.plazo) + selF('pago', 'Forma de pago', S.labels.pago, l.pago) + selF('presupuesto', 'Presupuesto', S.labels.presupuesto, l.presupuesto) +
       (ed ? '<div class="fend">' + (l.visita_fecha ? '<a class="btn sm line" target="_blank" rel="noopener" href="' + gcal(l) + '">Google Calendar</a>' : '') + '<button class="btn sm">Guardar</button></div>' : '') + '</form></div>' +
-      (l.sueno || l.conoce_tongoy || l.conoce_changanal || l.respuestas || l.mensaje ? '<div class="ds"><h3>Lo que respondió</h3><div class="qual">' + (l.sueno ? '<div><span>¿Soñó vivir frente al mar?</span><br>' + lb('sueno', l.sueno) + '</div>' : '') + (l.conoce_tongoy ? '<div><span>¿Conoce Tongoy?</span><br>' + lb('conoce_tongoy', l.conoce_tongoy) + (l.conoce_playa ? ' · Playa Grande: ' + lb('conoce_playa', l.conoce_playa) : '') + '</div>' : '') + (l.conoce_changanal ? '<div><span>¿Conoce Changanal?</span><br>' + lb('conoce_changanal', l.conoce_changanal) + '</div>' : '') + (l.visita ? '<div><span>Quiere visitar</span><br>' + lb('visita', l.visita) + '</div>' : '') + Object.entries(l.respuestas || {}).map(e => '<div><span>' + esc(e[0].replace(/_/g, ' ')) + '</span><br>' + esc(e[1]) + '</div>').join('') + (l.mensaje ? '<div style="grid-column:1/-1"><span>Mensaje</span><br>' + esc(l.mensaje) + '</div>' : '') + '<div><span>Origen</span><br>' + esc(o.utm_source || 'directo') + (o.utm_medium ? ' / ' + esc(o.utm_medium) : '') + (o.utm_content ? ' · ' + esc(o.utm_content) : '') + '</div></div></div>' : '') +
+      (l.sueno || l.conoce_tongoy || l.conoce_changanal || l.respuestas || l.mensaje ? '<div class="ds"><h3>Lo que respondió</h3><div class="qual">' + (l.sueno ? '<div><span>' + esc(PRY().preguntas.sueno || 'sueno') + '</span><br>' + lb('sueno', l.sueno) + '</div>' : '') + (l.conoce_tongoy ? '<div><span>' + esc(PRY().preguntas.conoce_tongoy || 'conoce_tongoy') + '</span><br>' + lb('conoce_tongoy', l.conoce_tongoy) + (l.conoce_playa ? ' · ' + esc(PRY().preguntas.conoce_playa || 'conoce_playa') + ': ' + lb('conoce_playa', l.conoce_playa) : '') + '</div>' : '') + (l.conoce_changanal ? '<div><span>' + esc(PRY().preguntas.conoce_changanal || 'conoce_changanal') + '</span><br>' + lb('conoce_changanal', l.conoce_changanal) + '</div>' : '') + (l.visita ? '<div><span>Quiere visitar</span><br>' + lb('visita', l.visita) + '</div>' : '') + Object.entries(l.respuestas || {}).map(e => '<div><span>' + esc(e[0].replace(/_/g, ' ')) + '</span><br>' + esc(e[1]) + '</div>').join('') + (l.mensaje ? '<div style="grid-column:1/-1"><span>Mensaje</span><br>' + esc(l.mensaje) + '</div>' : '') + '<div><span>Origen</span><br>' + esc(o.utm_source || 'directo') + (o.utm_medium ? ' / ' + esc(o.utm_medium) : '') + (o.utm_content ? ' · ' + esc(o.utm_content) : '') + '</div></div></div>' : '') +
       '<div class="ds"><h3>Notas</h3><form id="fn" class="f1"><textarea name="nota" rows="3" placeholder="Qué conversaron, objeciones, próximos pasos…"></textarea><div class="fend"><button class="btn sm dark">Agregar nota</button></div></form></div>' +
       '<div class="ds"><h3>Historial</h3><ul class="hist">' + (l.historial || []).slice().reverse().map(h => '<li class="' + esc(h.tipo) + '">' + esc(h.txt) + '<small>' + fdate(h.t) + (h.autor ? ' · ' + esc(h.autor) : h.auto ? ' · automático' : '') + '</small></li>').join('') + '</ul>' + (can('eliminar') ? '<p><button class="lnk red" id="ldel">Eliminar este lead</button></p>' : '') + '</div>';
     $('#drawer').classList.add('on'); $('#shade').classList.add('on'); $('#drawer').scrollTop = 0;

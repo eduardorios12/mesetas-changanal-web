@@ -1,4 +1,6 @@
 // GET /api/brochure: brochure PERSONAL en PDF, armado con las respuestas del formulario.
+// MATRIZ: los contactos salen de _proyecto.js, pero los TEXTOS y FOTOS de las páginas son de este proyecto:
+//   en otro proyecto se reescriben (ver docs/matriz.md, paso «Brochure»).
 //   ?id=<lead>&k=<firma>  lee el lead del CRM (para links por WhatsApp o correo; la firma evita que otros lo abran).
 //   ?n=<nombre>&uso=..&plazo=..&pago=..&presupuesto=..&visita=..&ct=..&cc=..&su=..  sin datos personales guardados (botón de /gracias).
 // Pesa menos de 1,5 MB (el límite de respuesta de Vercel es 4,5 MB) y enlaza al brochure completo.
@@ -8,9 +10,10 @@ import crypto from 'node:crypto';
 import { PDFDocument, rgb, PDFName, PDFString, pushGraphicsState, popGraphicsState, rectangle, clip, endPath } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { LABEL, BASE, clean, qp, brochureKey } from './_lib.js';
+import { PROYECTO } from './_proyecto.js';
 
 const A = path.join(process.cwd(), 'api', '_assets');
-const WA = '56923768485';
+const WA = PROYECTO.whatsapp.replace(/\D/g, '');
 const hex = h => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 const C = { dark: hex('#24272d'), c6: hex('#2b2e35'), or: hex('#ff9966'), grey: hex('#eaeaea'), txt: hex('#4a4d54'), mute: hex('#8d8d8d'), white: rgb(1, 1, 1), sand: hex('#f6f3ee') };
 const W = 842, H = 595; // A4 apaisado, igual que el brochure general
@@ -106,7 +109,7 @@ function button(doc, p, F, label, x, y, w, uri, dark) {
   link(doc, p, x, y, w, h, uri);
 }
 function footer(p, F, n, nombre, o = {}) {
-  if (!o.noLeft) p.drawText('Mesetas Changanal · Playa Grande, Tongoy · +56 9 2376 8485 · ventas@changanal.cl', { x: o.x || 40, y: 22, size: 8, font: F.l4, color: C.mute });
+  if (!o.noLeft) p.drawText(`${PROYECTO.nombre} · ${PROYECTO.lugar} · ${PROYECTO.whatsapp} · ${PROYECTO.email}`, { x: o.x || 40, y: 22, size: 8, font: F.l4, color: C.mute });
   const r = (nombre ? 'Preparado para ' + nombre + '  ·  ' : '') + n; p.drawText(r, { x: W - 40 - F.l4.widthOfTextAtSize(r, 8), y: 22, size: 8, font: F.l4, color: o.light ? C.white : C.mute });
 }
 const sep = (p, x, y) => p.drawRectangle({ x, y, width: 120, height: 3, color: C.or });
@@ -123,7 +126,7 @@ export async function buildPdf(l) {
   const ref = l.id ? l.id.slice(-6).toUpperCase() : '';
   const waTxt = `Hola, soy ${Nom || 'yo'}. Revisé mi brochure de Mesetas Changanal y quiero agendar la visita${l.visita && l.visita !== 'videollamada' ? ' ' + (LABEL.visita[l.visita] || '').toLowerCase() : ''}.${ref ? ' Ref: ' + ref : ''}`;
   const waUrl = `https://wa.me/${WA}?text=${encodeURIComponent(waTxt)}`;
-  const fullUrl = BASE() + '/brochure/mesetas-changanal-brochure.pdf';
+  const fullUrl = BASE() + PROYECTO.brochure;
   doc.setTitle(Nom ? `Mesetas Changanal · Brochure para ${Nom}` : 'Mesetas Changanal · Tu brochure'); doc.setAuthor('Mesetas Changanal'); doc.setSubject('Últimos 5 sitios frente a Playa Grande, Tongoy');
   let pn = 0; const page = () => { const p = doc.addPage([W, H]); pn++; return p; };
 
@@ -142,7 +145,7 @@ export async function buildPdf(l) {
   p.drawText('DESDE', { x: 530, y: 112, size: 9, font: F.l4, color: C.txt });
   p.drawText('$58 millones', { x: 575, y: 109, size: 24, font: F.l3, color: C.dark });
   p.drawText('Últimos 5 sitios en la etapa final', { x: 530, y: 86, size: 10.5, font: F.l3, color: C.txt });
-  p.drawText('+56 9 2376 8485 · ventas@changanal.cl', { x: 510, y: 22, size: 8, font: F.l4, color: C.mute });
+  p.drawText(`${PROYECTO.whatsapp} · ${PROYECTO.email}`, { x: 510, y: 22, size: 8, font: F.l4, color: C.mute });
 
   // 2. Lo que nos contaste + por qué Changanal para ti
   p = page();
@@ -206,9 +209,9 @@ export async function buildPdf(l) {
   y = T(p, l.visita === 'videollamada' ? 'Te mostramos el proyecto y los 5 sitios por videollamada, y cuando puedas, los recorres en persona. Nuestro equipo te escribirá por WhatsApp para coordinar.' : 'Nuestro equipo te escribirá por WhatsApp para coordinar el día y la hora. La sala de ventas está en el km 6 del camino a Puerto Aldea, saliendo desde Tongoy.', 520, y - 28, { font: F.l3, size: 12, color: C.white, maxW: 285 });
   button(doc, p, F, 'Agendar por WhatsApp', 520, y - 62, 282, waUrl);
   button(doc, p, F, 'Ver el brochure completo', 520, y - 110, 282, fullUrl, true);
-  p.drawText('+56 9 2376 8485 · ventas@changanal.cl', { x: 520, y: 60, size: 10, font: F.l3, color: C.white });
+  p.drawText(`${PROYECTO.whatsapp} · ${PROYECTO.email}`, { x: 520, y: 60, size: 10, font: F.l3, color: C.white });
   if (ref) p.drawText('Ref. ' + ref, { x: 520, y: 44, size: 9, font: F.l4, color: C.mute });
-  p.drawText('Mesetas Changanal · Playa Grande, Tongoy', { x: 40, y: 22, size: 8, font: F.l4, color: C.mute });
+  p.drawText(`${PROYECTO.nombre} · ${PROYECTO.lugar}`, { x: 40, y: 22, size: 8, font: F.l4, color: C.mute });
   return doc.save({ useObjectStreams: true });
 }
 
@@ -216,17 +219,17 @@ export default async function handler(req, res) {
   try {
     const id = qp(req, 'id');
     const l = id ? await fromCrm(id, qp(req, 'k')) : fromQuery(req);
-    if (!l) { res.statusCode = 302; res.setHeader('Location', '/brochure/mesetas-changanal-brochure.pdf'); return res.end(); }
+    if (!l) { res.statusCode = 302; res.setHeader('Location', PROYECTO.brochure); return res.end(); }
     const pdf = await buildPdf(l);
     const nom = ((l.nombre || '').trim().split(/\s+/)[0] || '').normalize('NFD').replace(/[^\w-]/g, '');
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `${qp(req, 'ver') ? 'inline' : 'attachment'}; filename="Mesetas-Changanal-${nom || 'brochure'}.pdf"`);
+    res.setHeader('Content-Disposition', `${qp(req, 'ver') ? 'inline' : 'attachment'}; filename="${PROYECTO.archivo}-${nom || 'brochure'}.pdf"`);
     res.setHeader('Cache-Control', 'private, max-age=3600');
     res.end(Buffer.from(pdf));
     console.log('BROCHURE', id ? 'crm ' + id : 'web', l.uso || '-', l.pago || '-');
   } catch (e) {
     console.error('BROCHURE_ERROR', e.message);
-    res.statusCode = 302; res.setHeader('Location', '/brochure/mesetas-changanal-brochure.pdf'); res.end();
+    res.statusCode = 302; res.setHeader('Location', PROYECTO.brochure); res.end();
   }
 }
