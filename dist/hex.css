@@ -217,11 +217,15 @@
 .top nav{align-items:center}@media(max-width:1000px){.top nav{align-items:stretch}}.top nav a{white-space:nowrap}
 @media(min-width:1001px) and (max-width:1560px){.top-in{padding:0 36px}.logo img{width:210px}.top nav a{padding:0 7px;font-size:12px;letter-spacing:.08em}.top nav a.nav-cot{margin-left:8px;padding:0 14px}}
 @media(min-width:1001px) and (max-width:1220px){.top nav a{padding:0 5px;font-size:11px;letter-spacing:.05em}.logo img{width:180px}}
-/* tres hexágonos sobre la flecha del hero */
-.down{width:60px;margin-left:-30px;height:64px;bottom:18px}
-.down::before{left:21px;top:auto;bottom:4px}
-.down .h3d{position:absolute;left:0;right:0;top:0;display:flex;justify-content:center;gap:7px}
-.down .h3d i{width:9px;height:10.4px;background:rgba(255,255,255,.85);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);transition:background .25s,transform .35s cubic-bezier(.2,1.5,.4,1)}
-.down .h3d i:nth-child(2){transition-delay:.07s}.down .h3d i:nth-child(3){transition-delay:.14s}
-.down:hover .h3d i,.down:focus-visible .h3d i{background:var(--c5);transform:translateY(4px) rotate(60deg) scale(1.25)}
+/* tres hexágonos sobre la flecha del hero: en vertical, de punto a grande */
+.down{width:40px;margin-left:-20px;height:78px;bottom:16px}
+.down::before{left:11px;top:auto;bottom:4px}
+.down .h3d{position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;align-items:center;gap:6px}
+.down .h3d i{display:block;background:rgba(255,255,255,.9);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+  transition:background .25s,transform .35s cubic-bezier(.2,1.5,.4,1);animation:h3d 2.4s ease-in-out infinite}
+.down .h3d i:nth-child(1){width:4px;height:4.6px}
+.down .h3d i:nth-child(2){width:7px;height:8.1px;animation-delay:.18s;transition-delay:.08s}
+.down .h3d i:nth-child(3){width:11px;height:12.7px;animation-delay:.36s;transition-delay:.16s}
+@keyframes h3d{0%,60%,100%{opacity:1}30%{opacity:.35}}
+.down:hover .h3d i,.down:focus-visible .h3d i{background:var(--c5);transform:translateY(3px) rotate(60deg);animation:none}
 .down:hover::before{border-color:var(--c5)}
