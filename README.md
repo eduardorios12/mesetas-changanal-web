@@ -14,3 +14,9 @@ Vercel publica la carpeta `dist/` tal cual (sin build). Para cambiar el sitio: e
 - `api/` son funciones de Vercel (Node) que guardan los leads en Vercel Blob privado y avisan a Google Sheets, Google Chat, correo y WhatsApp si sus variables existen.
 - Detalle de variables y pasos en `docs/integraciones.md`.
 - CRM completo (usuarios y roles, canales, automatizaciones, cotizaciones, reportes): `docs/crm.md`. La cotización pública para el cliente es `/cotizacion?n=…&k=…`.
+
+## Juego de hexágonos (rediseño)
+- `assets/hex.css` y `assets/hex.js` (se copian a `dist/`): panal de hexágonos que encajan al entrar, se inclinan con capas y sombra al pasar el mouse, empujan a sus vecinos y se dan vuelta al tocarlos (reverso con el dato profundo y el link).
+- En `build.py`: `hx()` arma un hexágono, `back()` su reverso, `honey_sec()` la sección con el panal. `HZ` agrega el horizonte animado a los heros.
+- Inicio: panal "Explora", clúster interactivo de 6 parcelas (la H del logo al centro, sin deformar) y el horizonte que se abre en hexágono al bajar.
+- `/precio`: página aparte con el precio y el financiamiento.

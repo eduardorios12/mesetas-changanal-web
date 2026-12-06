@@ -15,12 +15,48 @@ WAZE = "https://waze.com/ul?ll=-30.2994552,-71.5289356&navigate=yes"
 GMAP_EMBED = "https://maps.google.com/maps?q=-30.2994552,-71.5289356&t=k&z=14&output=embed"
 
 NAV = [("/", "Home"), ("/master-plan", "Master Plan"), ("/ecologia-y-paisajismo", "Ecología y Paisajismo"),
-       ("/arquitectura", "Arquitectura"), ("/comunidad", "Comunidad"), ("#como-llegar", "Cómo llegar"), ("#contacto", "Contacto")]
+       ("/arquitectura", "Arquitectura"), ("/comunidad", "Comunidad"), ("/precio", "Precios"), ("#como-llegar", "Cómo llegar"), ("#contacto", "Contacto")]
 
 def S(t):  # texto propuesto, por confirmar
     return f'<span class="sup" title="Texto propuesto, por confirmar">{t}</span>'
 
 def sep(): return '<div class="sep"></div>'
+
+# ---------------- JUEGO DE HEXÁGONOS ----------------
+HZ = '<div class="hz" data-n="8" aria-hidden="true"><i class="hz-line"></i><i class="hz-sun"></i></div>'
+HEXPTS = '<svg class="hx-line" viewBox="0 0 100 115.47" preserveAspectRatio="none" aria-hidden="true"><polygon points="50,1.5 98.5,29.2 98.5,86.3 50,114 1.5,86.3 1.5,29.2"/></svg>'
+H_PATH = '<path class="h" d="M0 0h6.25v54h13.5V0H26v66h-6.25v-6.25H6.25V66H0z"/>'  # figura H del logo, 26 x 66: no deformar
+
+def hx(img, title, back, small="", cta="Dar vuelta", href="", video="", hover_video="", poster=""):
+    """Un hexágono: frente (foto + título) y reverso (lo profundo). back = html del reverso."""
+    hv = f'<video muted loop playsinline preload="none" data-src="{hover_video}"></video>' if hover_video else ""
+    sm = f"<small>{small}</small>" if small else ""
+    if video:
+        t = f'<div class="hx-t"><span class="play"></span>{sm}<h3>{title}</h3></div>'
+    else:
+        t = f'<div class="hx-t">{sm}<h3>{title}</h3><span class="cta">{cta}</span></div>'
+    attrs = (f' data-href="{href}"' if href else "") + (f' data-video="{video}" data-poster="{poster}"' if video else "")
+    return (f'<div class="hx"{attrs} aria-label="{html.escape(re.sub("<[^>]+>", " ", title))}"><div class="hx-sh"></div><div class="hx-tilt"><div class="hx-in">'
+            f'<div class="hx-f hx-front"><div class="hx-img" style="background-image:url(\'{img}\')"></div>{hv}<div class="hx-veil"></div><div class="hx-glare"></div>{HEXPTS}{t}</div>'
+            f'<div class="hx-f hx-back" style="--bk:url(\'{img}\')"><div class="hx-b">{back}</div></div>'
+            f'</div></div></div>')
+
+def back(k, p, link="", label="Explorar", ext=False):
+    a = ""
+    if link:
+        tgt = ' target="_blank" rel="noopener"' if ext else ""
+        a = f'<a class="btn" href="{link}"{tgt}>{label}</a>'
+    kk = f'<span class="k">{k}</span>' if k else ""
+    return f'{kk}<p>{p}</p>{a}'
+
+def honey(cells, cols=3, cls="", maxw=330):
+    return f'<div class="honey {cls}" data-cols="{cols}" data-max="{maxw}">{"".join(cells)}</div>'
+
+def honey_sec(pre, title, lead, cells, cols=3, cls="", hz_img="", hcls="", maxw=330):
+    st = f' style="--hz-img:url(\'{hz_img}\')"' if hz_img else ""
+    hint = '<span class="honey-hint"><i></i>Pasa el mouse, toca y da vuelta cada hexágono</span>'
+    return (f'<section class="honey-sec {cls}"{st}><div class="honey-head rv"><p class="pre">{pre}</p><h2>{title}</h2>{sep()}'
+            f'<p>{lead}</p>{hint}</div>{honey(cells, cols, hcls, maxw)}</section>')
 
 def slider(imgs):
     if not imgs:
@@ -42,14 +78,15 @@ def card(title, sub, body, imgs, n, extra="", icon_list=ICONS):
     txt = f'<div class="txt"><h2>{title}</h2>{sep()}{subh}{body}{icons(icon_list) if icon_list else ""}{extra}</div>'
     media = slider(imgs)
     inner = (txt + media) if flip else (media + txt)
-    return f'<section class="cardband {"grey" if not flip else "white"}"><div class="cardbox {"white" if not flip else "grey"}">{inner}</div></section>'
+    cid = re.sub(r"[^a-z0-9]+", "-", html.unescape(re.sub("<[^>]+>", "", title)).lower().translate(str.maketrans("áéíóúñ", "aeioun"))).strip("-")
+    return f'<section id="{cid}" class="cardband {"grey" if not flip else "white"}"><div class="cardbox {"white" if not flip else "grey"}">{inner}</div></section>'
 
 def band(img, top, bottom=None):
     b = f'<span class="line"></span><span>{bottom}</span>' if bottom else ""
     return f'<section class="band" style="background-image:url(\'{U}{img}\')"><div class="bandbox"><span>{top}</span>{b}</div></section>'
 
 def hero(img, h1, lead):
-    return f'''<section class="hero" style="background-image:url('{U}{img}')"><div class="hero-in">
+    return f'''<section class="hero" style="background-image:url('{U}{img}')">{HZ}<div class="hero-in">
 <div class="hero-box"><h1>{h1}</h1><p>{lead}</p></div><a class="btn" href="#contacto">Escribenos</a></div>
 <a class="down" href="#main" aria-label="Bajar"></a></section>'''
 
@@ -61,7 +98,7 @@ HEAD = '''<!doctype html><html lang="es"><head><meta charset="utf-8">
 <link rel="icon" href="/u/2024/01/favicon114.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,300;0,400;0,700;1,300&family=Open+Sans:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css"></head><body>'''
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/hex.css"></head><body>'''
 
 def header(active):
     nav = "".join(f'<a href="{h}"{" class=on" if h == active else ""}>{n}</a>' for h, n in NAV)
@@ -88,7 +125,7 @@ FOOTER = f'''<footer><div class="f1"><div class="wrap f1-in"><div class="social"
 <p>Fono: <a href="{TELH}">{TEL}</a></p></div></div></footer>
 <a class="wa" href="{WA}" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 32 32"><path fill="#fff" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7a10.7 10.7 0 0 1-5.5-1.5l-.4-.2-3.9 1 1-3.8-.2-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.3 14.3 0 0 0 5.5 4.8c2 .9 2.8.9 3.8.8a3.3 3.3 0 0 0 2.1-1.5 2.7 2.7 0 0 0 .2-1.5c-.1-.2-.3-.3-.6-.4z"/></svg></a>
 <div id="lb"><img alt=""><button class="x" aria-label="Cerrar">×</button></div>
-<script src="/site.js"></script></body></html>'''
+<script src="/site.js"></script><script src="/hex.js"></script></body></html>'''
 
 def write(path, title, active, body):
     full = os.path.join(OUT, path)
@@ -102,22 +139,63 @@ def write(path, title, active, body):
 
 os.makedirs(OUT, exist_ok=True)
 import shutil
-for _a in ("styles.css", "site.js"): shutil.copy2(os.path.join(HERE, "assets", _a), os.path.join(OUT, _a))
+for _a in ("styles.css", "site.js", "hex.css", "hex.js"): shutil.copy2(os.path.join(HERE, "assets", _a), os.path.join(OUT, _a))
 
 MAPA_INTERACTIVO = lambda left: f'''<section class="mapsec" style="background-image:url('{U}2023/10/mapa-bg.jpg')"><div class="wrap mapsec-in">
 <div class="maptxt"><h2>Mapa<br>Interactivo</h2>{sep()}{left}</div>
 <div class="mapframe sat"><iframe class="v-sat" loading="lazy" src="{GMAP_EMBED}" title="Mapa satelital de Mesetas Changanal"></iframe></div></div></section>'''
 
 # ---------------- HOME ----------------
+import math
+def cluster_svg():
+    C, R, r = 280, 250, 84
+    ang = [math.radians(-90 + 60 * i) for i in range(6)]
+    P = lambda rad, k: (C + rad * math.cos(ang[k % 6]), C + rad * math.sin(ang[k % 6]))
+    lots = ""
+    for i in range(6):
+        a1, a2, b1, b2 = P(R, i), P(R, i + 1), P(r + 6, i + 1), P(r + 6, i)
+        d = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in (a1, a2, b1, b2)) + "Z"
+        mid = math.radians(-60 + 60 * i)
+        tx, ty = C + (R + r) / 2 * math.cos(mid), C + (R + r) / 2 * math.sin(mid)
+        lots += (f'<g class="lot" style="--dx:{14*math.cos(mid):.1f}px;--dy:{14*math.sin(mid):.1f}px" data-t="Parcela {i+1}" '
+                 f'data-d="Una de las seis parcelas del clúster: mira al paisaje y comparte el centro común con sus vecinos. Parcelas desde 5.000 m².">'
+                 f'<path d="{d}"/><text x="{tx:.0f}" y="{ty+4:.0f}">{i+1}</text></g>')
+    core = "M" + " L".join(f"{P(r, i)[0]:.1f},{P(r, i)[1]:.1f}" for i in range(6)) + "Z"
+    pins = "".join(f'<circle class="pin" cx="{C + (r-28)*math.cos(math.radians(30*i)):.0f}" cy="{C + (r-28)*math.sin(math.radians(30*i)):.0f}" r="3"/>' for i in range(12))
+    hh = 64; hw = hh * 26 / 66  # la H se escala sin deformar
+    return (f'<svg class="cl-svg" viewBox="0 0 560 560" role="img" aria-label="Clúster hexagonal de seis parcelas con centro común">'
+            f'<circle class="ring" cx="280" cy="280" r="272"/>{lots}'
+            f'<g class="lot core" data-t="Centro de Cluster" data-d="El corazón común de cada clúster: Biotopo, Laguna, Edén, Jardín de Juegos, Meandros, Pastizales, Oasis, Pajarera y más. Conócelos en el Master Plan.">'
+            f'<path d="{core}"/><svg x="{C-hw/2:.1f}" y="{C-hh/2:.1f}" width="{hw:.2f}" height="{hh}" viewBox="0 0 26 66" fill="#ff9966">{H_PATH}</svg></g>'
+            f'<g class="pins">{pins}</g></svg>')
+
+explora = [
+    hx("/img/master-plan/hero.webp", "Master Plan", back("6", "parcelas como máximo por comunidad, en un trazado hexagonal. Etapa 1 vendida, Etapa 2 en venta.", "/master-plan", "Ver Master Plan"), small="01"),
+    hx("/img/ecologia/hero.webp", "Ecología y Paisajismo", back("+1.500", "especies nativas plantadas en la primera etapa. Biotopos que crean microclimas y suelo fértil.", "/ecologia-y-paisajismo", "Ver Ecología"), small="02"),
+    hx("/img/arquitectura/hero.webp", "Arquitectura", back("GUN", "Arquitectos, oficina chileno-alemana: una torre de barro, un invernadero de viento y casas modulares.", "/arquitectura", "Ver Arquitectura"), small="03"),
+    hx("/img/landing/terraza-900.webp", "¿Por qué Changanal?", "", small="Video", video="/img/landing/video/por-que-changanal.mp4", poster="/img/landing/video/poster.jpg", hover_video="/img/media/home-mesetas.mp4"),
+    hx("/img/comunidad/hero.webp", "Comunidad", back("130", "especies de aves visitan el humedal. Limpiezas de playa, caminatas y noches de bioluminiscencia.", "/comunidad", "Ver Comunidad"), small="04"),
+    hx("/img/landing/atardecer-casas-900.webp", "Precios", back("5", "sitios disponibles, desde $58 millones. Pie 20% y crédito directo.", "/precio", "Ver precios"), small="05"),
+]
 write("index.html", "Mesetas Changanal | Parcelas en Playa Grande, Tongoy", "/", f'''
-<section class="hero home"><video autoplay muted loop playsinline poster="{U}2023/12/Playa-Grande-1.jpg"><source src="{U}2024/12/Home-Mesetas.mp4" type="video/mp4"></video>
+<section class="hero home"><video autoplay muted loop playsinline poster="{U}2023/12/Playa-Grande-1.jpg"><source src="{U}2024/12/Home-Mesetas.mp4" type="video/mp4"></video>{HZ}
 <div class="hero-in"><p class="pre">Playa Grande / Tongoy / Coquimbo</p><h1>Tu lugar para vivir!</h1>
 <p class="post"><a href="/master-plan">Conoce nuestra <strong>segunda etapa!</strong></a></p></div><a class="down" href="#main" aria-label="Bajar"></a></section>
 <main id="main">
+{honey_sec("Explora", "Mesetas Changanal", "Un proyecto pensado en hexágonos, frente al mar. Cada pieza esconde algo más.", explora, 3, "horizon", "/img/landing/hexagonos-1600.webp")}
 <section class="proyecto" style="background-image:url('{U}2024/12/Home-Nuestro-Proyecto.webp')"><div class="wrap proyecto-in">
-<div class="pbox"><h2>Nuestro<br>Proyecto</h2>{sep()}<p>Mesetas Changanal es un proyecto de urbanismo rural e implementación de infraestructura con una visión ecológica basada en principios de bienestar e integración con el entorno natural.</p></div>
-<div class="pbox small"><p>El diseño general proyecto, ideado por la oficina Chileno-Alemana <a href="https://www.instagram.com/gun_architects/" target="_blank" rel="noopener">GUN Arquitectos</a>, implementa una arquitectura integrada al entorno natural, con redes subterráneas de agua y energía, predominio de espacios comunes equipados, baja emisión lumínica y un paisajismo abundante en flora nativa. El proyecto nace hace 12 años, emplazado frente al mar sobre una de las terrazas geológicas de la playa grande de Tongoy.</p></div>
+<div class="pbox rv"><h2>Nuestro<br>Proyecto</h2>{sep()}<p>Mesetas Changanal es un proyecto de urbanismo rural e implementación de infraestructura con una visión ecológica basada en principios de bienestar e integración con el entorno natural.</p></div>
+<div class="pbox small rv"><p>El diseño general proyecto, ideado por la oficina Chileno-Alemana <a href="https://www.instagram.com/gun_architects/" target="_blank" rel="noopener">GUN Arquitectos</a>, implementa una arquitectura integrada al entorno natural, con redes subterráneas de agua y energía, predominio de espacios comunes equipados, baja emisión lumínica y un paisajismo abundante en flora nativa. El proyecto nace hace 12 años, emplazado frente al mar sobre una de las terrazas geológicas de la playa grande de Tongoy.</p></div>
 </div></section>
+<section class="cluster"><div class="wrap cluster-in">
+<div class="cluster-txt rv"><p class="pre">Trazado hexagonal</p><h2>Pequeñas<br>comunidades</h2>{sep()}
+<p>El diseño de Mesetas Changanal se basa en un trazado hexagonal para la agrupación de las parcelas, conformando pequeñas comunidades no superiores a 6 parcelas cada una, alrededor de un centro común.</p>
+<div class="cluster-info"><h4>Toca el clúster</h4><p>Pasa el mouse o toca cada parcela y el centro común.</p></div>
+<p style="margin-top:28px"><a class="btn" href="/master-plan">Conoce la Etapa 2</a></p></div>
+<div class="rv">{cluster_svg()}</div></div></section>
+<section class="reveal" style="--img:url('/img/landing/hero-2400.webp')"><div class="reveal-st"><div class="reveal-img"></div><i class="reveal-line"></i>
+<div class="reveal-txt"><p class="pre">Horizonte</p><h2><span>Primero el paisaje,</span><br><span>después la parcela.</span></h2>
+<p>Frente al mar, sobre una de las terrazas geológicas de la playa grande de Tongoy.</p></div></div></section>
 {MAPA_INTERACTIVO('<p><strong>Explora con nuestro mapa interactivo:</strong> Navega por nuestras parcelas y descubre fácilmente nuestras atracciones</p>')}
 </main>''')
 
@@ -139,6 +217,13 @@ clusters = [
     ("Sombra", f"<p>{S('Una estructura de sombra para reunirse en el centro del cluster.')}</p>", []),
 ]
 cl_html = "".join(card(t, f"Cluster {i+1}", b, imgs, i) for i, (t, b, imgs) in enumerate(clusters))
+def slug(t): return re.sub(r"[^a-z0-9]+", "-", t.lower().translate(str.maketrans("áéíóúñ", "aeioun"))).strip("-")
+def first_p(b): return re.sub(r"</?p>", "", b.split("</p>")[0]).replace("<br>", " ")
+mp_cells = [hx(U + imgs[0] if imgs else "/img/master-plan/hero.webp", t, back("", first_p(b), "#" + slug(t), "Ver fotos"), small=f"Cluster {i+1}")
+            for i, (t, b, imgs) in enumerate(clusters)]
+mp_cells += [hx("/img/master-plan/pasarela-mirador-01.webp", "Pasarela Mirador", back("30 m", "a lo largo del borde de la quebrada, levantándose y descendiendo entre la vegetación.", "#pasarela-mirador", "Ver fotos"), small="Hito"),
+             hx("/img/master-plan/jardin-vertical-01.webp", "Jardín Vertical", back("", "Ladrillos de cemento en cilindro que forman microclimas: bolsones de humedad que favorecen la vida.", "#jardin-vertical", "Ver fotos"), small="Hito")]
+mp_honey = honey_sec("Explora", "Las piezas del clúster", "Cada clúster tiene un centro común. Da vuelta cada hexágono para conocer sus piezas.", mp_cells, 4, "", "", "", 260)
 hitos = card("Pasarela Mirador", "Hitos", "<p>La pasarela mirador se extiende por 30 mts a lo largo del borde de la quebrada, levantándose y descendiendo entre la vegetación.</p>",
              wp("2024/11/", [f"Pasarela-{i}.webp" for i in range(1, 5)]), len(clusters), icon_list=None)
 hitos += card("Jardín Vertical", "Hitos", "<p>Realizado a base de ladrillos de cemento dispuestos en forma de cilindro, forman microclimas, ya que el hormigón absorbe el agua y el calor creando bolsones de humedad que favorecen la vida. Las plantas que crecen a través de la estructura revelan cómo se auto-organizan para obtener el mejor resultado.</p>",
@@ -150,7 +235,7 @@ write("master-plan.html", "Master Plan | Mesetas Changanal", "/master-plan",
 <p class="just">En la primera etapa el diseño de Mesetas Changanal se basa en un trazado hexagonal para la agrupación de las parcelas, conformando de esta manera pequeñas comunidades no superiores a 6 parcelas cada una, etapa exitosamente vendida.</p>
 <p class="just">En la segunda etapa el paisajismo tiene gran protagonismo, cuenta con jardines, espacios recreativos y una explanada de biodiversidad. Senderos con acceso directo a la playa grande de Tongoy y el Humedal los Litres.</p>
 <a class="btn" href="{U}2024/11/MCH_MASTERPLAN-NOV-2024.pdf" target="_blank" rel="noopener">Descarga Master Plan</a>''')
-      + cl_html + hitos + "</main>")
+      + mp_honey + cl_html + hitos + "</main>")
 
 # ---------------- ECOLOGÍA ----------------
 write("ecologia-y-paisajismo.html", "Ecología y Paisajismo | Mesetas Changanal", "/ecologia-y-paisajismo",
@@ -158,6 +243,13 @@ write("ecologia-y-paisajismo.html", "Ecología y Paisajismo | Mesetas Changanal"
       + f'''<main id="main"><section class="wrap intro"><div><h3 class="caps">Mesetas Changanal es un lugar rico en variedad de especies nativas</h3>{sep()}
 <p>El Paisajismo se destaca por una serie de hitos que se han implantado durante una década. Una conjunto de biotopos se han diseñado como modelos ecológicos para crear microclimas, producir suelos fértiles y fomentar el desarrollo ecosistémico de los medios acuáticos y sus alrededores. En la primera etapa se han plantado más de 1500 especies nativas y en la segunda etapa considera la creación de una explanada de biodiversidad de flora y fauna nativas.<br>Asesoría en Paisajismo: Rosemarie Ullrich</p></div>
 <img src="{U}2024/12/ecologia-biotopo.webp" alt="Biotopo"></section>'''
+      + honey_sec("Explora", "Un paisaje vivo", "Del humedal a la playa: da vuelta cada hexágono.", [
+          hx("/img/ecologia/biodiversidad-01.webp", "Biodiversidad", back("+1.500", "especies nativas plantadas en la primera etapa, y una explanada de biodiversidad en la segunda.", "#biodiversidad", "Ver más")),
+          hx("/img/ecologia/playa-01.webp", "Playa Grande", back("26 km", "de playa entre Tongoy y Puerto Aldea. En primavera, el desierto florido.", "#playa-grande-de-tongoy", "Ver más")),
+          hx("/img/ecologia/humedal-01.webp", "Humedal Los Litres", back("+130", "especies de aves a lo largo de todo el año. Su conservación es esencial para el proyecto.", "#humedal-los-litres-tongoy", "Ver más")),
+          hx("/img/ecologia/biotopo.webp", "Biotopos", back("", "Modelos ecológicos que crean microclimas, producen suelos fértiles y dan vida al agua y su entorno.")),
+          hx("/img/ecologia/biodiversidad-03.webp", "Paisajismo", back("10 años", "de hitos de paisaje implantados. Asesoría en paisajismo: Rosemarie Ullrich.")),
+      ], 3, "horizon", "/img/ecologia/playa-02.webp")
       + band("2024/12/Biodiversidad-1-full.webp", "Biodiversidad")
       + card("Biodiversidad", "", "<p>Con biotopos diseñados para microclimas y ecosistemas vibrantes, el proyecto impulsa la biodiversidad nativa, destacando una explanada dedicada a flora y fauna autóctonas.</p>", wp("2024/12/", [f"Biodiversidad-{i}.webp" for i in range(1, 8)]), 1, icon_list=None)
       + band("2024/12/Playa-1-full.webp", "Playa")
@@ -183,13 +275,21 @@ casas = [
     ("Wind Pavillion", f"<p>{S('Pabellón abierto que trabaja con el viento costero como espacio de encuentro y contemplación del paisaje.')}</p>",
      wp("2024/11/", [f"Wind-Pavillion-{i}.webp" for i in range(1, 5)]), spec("Metros Cuadrados", "Año"), ""),
 ]
+arq_honey = honey_sec("Las casas", "Arquitectura del lugar", "Cada casa responde al viento, al sol y al paisaje. Dalas vuelta.", [
+    hx("/img/arquitectura/casa-huespedes-01.webp", "Casa Huéspedes", back("Barro", "Una torre de barro y una galería que la circunda, para recibir a quienes vienen a conocer Changanal.", "#casa-huespedes", "Ver casa")),
+    hx("/img/arquitectura/casa-invernadero-01.webp", "Casa Invernadero", back("Viento", "Sistemas constructivos locales y elementos bioclimáticos basados en el viento.", "#casa-invernadero", "Ver casa")),
+    hx("/img/arquitectura/casa-capsula-03.webp", "Casa Cápsula", back("50 m²", "Módulo ampliable, con terrazas y miradores.", "#casa-capsula", "Ver casa")),
+    hx("/img/arquitectura/casa-loma-01.webp", "Casa Loma", back("120 m²", "Casa modular, refugio familiar que abraza el paisaje.", "#casa-loma", "Ver casa")),
+    hx("/img/arquitectura/wind-pavillion-01.webp", "Wind Pavillion", back("", "Pabellón abierto para el encuentro y la contemplación del paisaje.", "#wind-pavillion", "Ver más")),
+    hx("/img/arquitectura/contexto.webp", "GUN Arquitectos", back("GUN", "Oficina chileno-alemana: arquitectura modular, flexible y escalable, pensada para el medio ambiente local.", "https://www.instagram.com/gun_architects/", "Instagram", True)),
+], 3, "horizon", "/img/landing/pabellon-1600.webp")
 casas_html = "".join(card(t, "", b, imgs, i, extra=x, icon_list=ic) for i, (t, b, imgs, ic, x) in enumerate(casas))
 write("arquitectura.html", "Arquitectura | Mesetas Changanal", "/arquitectura",
       hero("2024/11/arquitectura-bg-scaled.webp", "Arquitectura", "Arquitectura, diseño y construcción en armonía con el paisaje.")
       + f'''<main id="main"><section class="wrap intro"><div><h3 class="caps">Arquitectura y contexto</h3>{sep()}
 <p>A lo largo de esta primera etapa de desarrollo, se han ido implementando progresivamente diferentes componentes de la urbanización de las Mesetas. Por una parte se han construido las primeras infraestructuras como son caminos, estanque, redes de energía y de agua, cercos, primeras viviendas, y por otra, miradores y senderos que permiten recorrer y experimentar el paisaje y extensión de las Mesetas y Humedal.</p>
 <p><a href="https://www.instagram.com/gun_architects/" target="_blank" rel="noopener">GUN Arquitectos</a> ha diseñado y construido las primeras viviendas del proyecto, son la Casa de Huéspedes y la Casa Invernadero. Ambas, encarnan en su arquitectura el valor contextual del lugar y representan posibilidades sobre cómo construir en un paisaje de estas características. A su vez han desarrollado una arquitectura modular, flexible y escalable creada priorizando las condiciones del medio ambiente local.</p></div>
-<img src="{U}2024/12/arquitectura-contexto.webp" alt="Arquitectura y contexto"></section>{casas_html}</main>''')
+<img src="{U}2024/12/arquitectura-contexto.webp" alt="Arquitectura y contexto"></section>{arq_honey}{casas_html}</main>''')
 
 # ---------------- COMUNIDAD + NOTAS ----------------
 posts = [
@@ -209,7 +309,7 @@ posts = [
     ("limpieza-de-playa", "2024/12/Limpieza-playa-1-700x441.jpeg"),
     ("caminata-humedal", "2024/12/Caminata-01-700x441.jpg"),
 ]
-grid = ""
+grid = ""; cells = []
 for slug, thumb in posts:
     lines = [l.strip() for l in open(os.path.join(HERE, "comunidad-notas", slug + ".txt"), encoding="utf-8") if l.strip()]
     title = re.sub(r"^#\d\s*", "", lines[0]); teaser = lines[1] if len(lines) > 1 else ""
@@ -225,10 +325,34 @@ for slug, thumb in posts:
     galhtml = '<div class="ngal">' + "".join(f'<a href="{U}{g}"><img loading="lazy" src="{U}{g}" alt=""></a>' for g in gal) + '</div>' if gal else ""
     write(f"comunidad/{slug}.html", f"{title} | Mesetas Changanal", "/comunidad",
           f'<main id="main" class="nota"><div class="wrap narrow"><p class="back"><a href="/comunidad">← Comunidad</a></p><h1>{html.escape(title)}</h1>{sep()}<p class="teaser">{html.escape(teaser)}</p>{"".join(body)}{galhtml}</div></main>')
+    cells.append(hx(U + thumb, html.escape(title), back("", html.escape(teaser), f"/comunidad/{slug}", "Leer nota")))
     grid += f'<a class="post" href="/comunidad/{slug}"><img loading="lazy" src="{U}{thumb}" alt=""><h4>{html.escape(title)}</h4><p>{html.escape(teaser)}</p></a>'
 write("comunidad.html", "Comunidad | Mesetas Changanal", "/comunidad",
       hero("2024/12/Limpieza-playa-4-scaled.jpeg", "Comunidad", "Unidos por el bien común y la protección del entorno.")
-      + f'<main id="main"><section class="wrap posts">{grid}</section></main>')
+      + '<main id="main">' + honey_sec("Notas", "Vida en Changanal", "Historias del lugar y su gente. Da vuelta cada hexágono para leer.", cells, 4, "", "", "small", 270) + '</main>')
+
+# ---------------- PRECIO ----------------
+precio_cells = [
+    hx("/img/landing/hexagonos-900.webp", "Quedan 5 sitios", back("5", "sitios disponibles en la Etapa 2, frente al mar.", "/master-plan", "Ver Master Plan"), small="Disponibilidad"),
+    hx("/img/landing/capsula-dia-900.webp", "Desde $58 millones", back("$58 M", "precio desde, en pesos chilenos. La lista por sitio te la entrega el equipo de ventas.", WA, "Pedir lista", True), small="Precio"),
+    hx("/img/landing/terraza-900.webp", "Pie 20%", back("20%", "de pie, y el saldo en cuotas.", "/agenda-tu-visita", "Cotizar"), small="Financiamiento"),
+    hx("/img/landing/huespedes-800.webp", "Crédito directo", back("Cuotas", "con crédito directo, flexible según cada caso.", "/agenda-tu-visita", "Cotizar"), small="Financiamiento"),
+    hx("/img/landing/bahia-sat-1200.webp", "Desde 5.000 m²", back("5.000 m²", "Parcelas desde 5.000 m², en comunidades de no más de 6 sitios.", "/master-plan", "Ver trazado"), small="Superficie"),
+    hx("/img/landing/humedal-900.webp", "Agenda tu visita", back("Visita", "Conoce el lugar con nuestro equipo: km 6 camino a Puerto Aldea, desde Tongoy.", "/agenda-tu-visita", "Agendar"), small="Siguiente paso"),
+]
+write("precio.html", "Precios | Mesetas Changanal", "/precio", f'''
+<section class="price-hero" style="--hzy:67%;background-image:url('/img/landing/atardecer-casas-1600.webp')">{HZ}<div class="hero-in">
+<p class="pre">Etapa 2 · Últimos 5 sitios</p><h1>Desde <b>$58 millones</b></h1>
+<p class="lead">Parcelas frente al mar en Playa Grande de Tongoy. Pie de 20% y saldo en cuotas con crédito directo, flexible según cada caso.</p>
+<a class="btn" href="/agenda-tu-visita">Agenda tu visita</a></div><a class="down" href="#main" aria-label="Bajar"></a></section>
+<main id="main">
+{honey_sec("Cómo comprar", "Tu sitio en Changanal", "Seis respuestas, seis hexágonos. Dalos vuelta.", precio_cells, 3, "horizon", "/img/landing/hero-2400.webp")}
+<section class="price-cta"><div class="wrap rv"><h2>¿Conversamos?</h2>{sep()}
+<p>Te enviamos la lista de precios vigente y armamos contigo el plan de pago.</p>
+<div class="btns"><a class="btn" href="/agenda-tu-visita">Agenda tu visita</a><a class="btn ghost" href="{WA}" target="_blank" rel="noopener">WhatsApp</a>
+<a class="btn ghost" href="{U}2024/11/MCH_MASTERPLAN-NOV-2024.pdf" target="_blank" rel="noopener">Descarga Master Plan</a></div>
+<small>{S("Valores referenciales en pesos chilenos, sujetos a disponibilidad y a la lista de precios vigente.")}</small></div></section>
+</main>''')
 
 with open(os.path.join(OUT, "vercel.json"), "w") as f:
     f.write('{"cleanUrls": true, "trailingSlash": false, "rewrites": [{"source": "/u/:path*", "destination": "https://www.changanal.cl/wp-content/uploads/:path*"}]}\n')
