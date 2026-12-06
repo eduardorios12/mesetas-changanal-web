@@ -216,7 +216,7 @@
       const W = hero.clientWidth, H = hero.clientHeight, step = W < 700 ? 92 : 150;
       cells = [];
       // deja libre el bloque del título (medido en pantalla, con margen)
-      const hb = hero.getBoundingClientRect(), m = step * .55;
+      const hb = hero.getBoundingClientRect(), m = step * .55 + (W < 700 ? 34 : 52) * 1.4 * .6; // margen + medio engranaje en su tamaño máximo
       let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;
       hero.querySelectorAll('.hero-in > *').forEach(e => { const r = e.getBoundingClientRect(); bx0 = Math.min(bx0, r.left); by0 = Math.min(by0, r.top); bx1 = Math.max(bx1, r.left + Math.min(r.width, 620)); by1 = Math.max(by1, r.bottom); });
       bx0 -= hb.left + m; bx1 -= hb.left - m; by0 -= hb.top + m; by1 -= hb.top - m;
@@ -226,7 +226,7 @@
           if (!inText) cells.push([x, y]);
         }
     }
-    grid(); addEventListener('resize', grid);
+    grid(); addEventListener('resize', grid); document.fonts && document.fonts.ready.then(grid);
     const MAXN = () => innerWidth < 700 ? 5 : 9;
     function gear() {
       const free = cells.map((c, i) => i).filter(i => !used.has(i));
@@ -266,7 +266,7 @@
   const sm = (a, b, p) => clamp((p - a) / (b - a), 0, 1);
   function onScroll() {
     const y = scrollY;
-    if (hero && !RM && y < innerHeight * 1.2) { hero.style.setProperty('--scr', y * .35 + 'px'); hero.style.setProperty('--zoom', Math.min(.15, y / innerHeight * .15)); }
+    if (hero && !RM && innerWidth >= 700 && y < innerHeight * 1.2) { hero.style.setProperty('--scr', y * .35 + 'px'); hero.style.setProperty('--zoom', Math.min(.15, y / innerHeight * .15)); }
     reveals.forEach(r => {
       const b = r.getBoundingClientRect(), span = b.height - innerHeight;
       const p = clamp(-b.top / span, 0, 1), e = p * p * (3 - 2 * p);
