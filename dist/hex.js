@@ -276,7 +276,11 @@
       const rw = w0 + (w1 - w0) * sm(.05, .8, e);
       im.style.setProperty('--rw', rw + 'px'); im.style.setProperty('--rh', rw * R3 + 'px');
       st.style.setProperty('--o1', sm(.3, .5, p)); st.style.setProperty('--o2', sm(.45, .65, p)); st.style.setProperty('--o3', sm(.6, .8, p));
-      st.style.setProperty('--gap', rw * .98 + 'px');
+      // la barra está a la altura de "Desliza": se abre según el ancho del hexágono a esa altura
+      const by = Math.min(150, H * .19), rh = rw * R3;
+      const half = by < rh / 2 ? rw : by < rh ? rw * (rh - by) / (rh / 2) : 0;
+      st.style.setProperty('--bary', `calc(50% + ${by}px)`);
+      st.style.setProperty('--gap', Math.max(62, half + 8) + 'px');
       st.style.setProperty('--out', sm(.12, .55, p).toFixed(3));
       st.style.setProperty('--cue', (1 - sm(0, .08, p)).toFixed(3));
       st.classList.toggle('rest', p < .02);

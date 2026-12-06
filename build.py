@@ -92,7 +92,7 @@ def band(img, top, bottom=None):
 def hero(img, h1, lead):
     return f'''<section class="hero" style="background-image:url('{U}{img}')">{HZ}<div class="hero-in">
 <div class="hero-box"><h1>{h1}</h1><p>{lead}</p></div><p class="hero-btns"><a class="btn" href="{COT('hero-' + re.sub('[^a-z]+', '-', h1.lower()))}">Cotizar</a><a class="btn ghost-w" href="#contacto">Escribenos</a></p></div>
-<a class="down" href="#main" aria-label="Bajar"></a></section>'''
+<a class="down" href="#main" aria-label="Bajar"><span class="h3d" aria-hidden="true"><i></i><i></i><i></i></span></a></section>'''
 
 HEAD = '''<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -185,7 +185,7 @@ write("index.html", "Mesetas Changanal | Parcelas en Playa Grande, Tongoy", "/",
 <section class="hero home nohz"><video autoplay muted loop playsinline poster="/img/media/hero-dron-mar.webp"><source src="/img/media/hero-dron-mar-540.mp4" type="video/mp4" media="(max-width: 700px)"><source src="/img/media/hero-dron-mar.mp4" type="video/mp4"></video>{HZ}
 <div class="hero-in"><p class="pre">Playa Grande / Tongoy / Coquimbo</p><h1>Tu lugar para vivir!</h1>
 <p class="post"><a href="/master-plan">Conoce nuestra <strong>segunda etapa!</strong></a></p>
-<p class="hero-btns"><a class="btn" href="{COT('hero-inicio')}">Cotizar</a></p></div><a class="down" href="#main" aria-label="Bajar"></a></section>
+<p class="hero-btns"><a class="btn" href="{COT('hero-inicio')}">Cotizar</a></p></div><a class="down" href="#main" aria-label="Bajar"><span class="h3d" aria-hidden="true"><i></i><i></i><i></i></span></a></section>
 <main id="main">
 {honey_sec("Explora", "Mesetas Changanal", "Un proyecto pensado en hexágonos, frente al mar. Cada pieza esconde algo más.", explora, 3, "horizon", "/img/landing/hexagonos-1600.webp")}
 <section class="proyecto" style="background-image:url('{U}2024/12/Home-Nuestro-Proyecto.webp')"><div class="wrap proyecto-in">
@@ -345,7 +345,7 @@ write("precio.html", "Precios | Mesetas Changanal", "/precio", f'''
 <section class="price-hero" style="--hzy:53%;background-image:url('/img/media/clusters-mar-2400.webp')">{HZ}<div class="hero-in">
 <p class="pre">Etapa 2 · Últimos 5 sitios</p><h1>Desde <b>$58 millones</b></h1>
 <p class="lead">Parcelas frente al mar en Playa Grande de Tongoy. Pie de 20% y saldo en cuotas con crédito directo, flexible según cada caso.</p>
-<a class="btn" href="{COT('precio-hero')}">Cotizar mi sitio</a></div><a class="down" href="#main" aria-label="Bajar"></a></section>
+<a class="btn" href="{COT('precio-hero')}">Cotizar mi sitio</a></div><a class="down" href="#main" aria-label="Bajar"><span class="h3d" aria-hidden="true"><i></i><i></i><i></i></span></a></section>
 <main id="main">
 {honey_sec("Cómo comprar", "Tu sitio en Changanal", "Seis respuestas, seis hexágonos. Dalos vuelta.", precio_cells, 3, "horizon", "/img/landing/hero-2400.webp")}
 <section class="price-cta"><div class="wrap rv"><h2>¿Conversamos?</h2>{sep()}
