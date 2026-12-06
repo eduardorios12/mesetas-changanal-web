@@ -204,6 +204,39 @@
     }
   });
   const hero = document.querySelector('.hero');
+  /* ---------- burbujas de hexágonos sobre el video del inicio ---------- */
+  const hv = document.querySelector('.hero.home video');
+  if (hv && !RM) {
+    const box = document.createElement('div'); box.className = 'bubs'; box.setAttribute('aria-hidden', 'true');
+    hv.after(box);
+    const WORDS = ['Mesetas', 'Comunidad', 'Ecología', 'Arquitectura', 'Horizonte', 'Tu viaje', 'Humedal', 'Playa Grande'];
+    let wi = 0, acc = 0, last = performance.now();
+    const PTS = '<svg viewBox="0 0 100 115.47"><polygon points="50,1 99,29.4 99,86.1 50,114.5 1,86.1 1,29.4"/></svg>';
+    function spawn(orange, word) {
+      const b = document.createElement('i');
+      b.className = 'bub' + (orange ? ' or' : '');
+      const s = word ? (innerWidth < 700 ? rnd(64, 80) : rnd(84, 112)) : rnd(14, orange ? 58 : 46);
+      b.style.cssText = `--x:${rnd(2, 94)}%;--s:${s}px;--t:${rnd(7, 12).toFixed(1)}s;--sw:${rnd(-60, 60).toFixed(0)}px;--r:${(Math.random() < .5 ? -1 : 1) * rnd(90, 300).toFixed(0)}deg`;
+      b.innerHTML = PTS + (word ? `<b>${word}</b>` : '');
+      b.addEventListener('animationend', e => { if (e.target === b) b.remove(); });
+      box.appendChild(b);
+    }
+    (function tick(now) {
+      const dt = Math.min(.1, (now - last) / 1000); last = now;
+      const visible = hero.getBoundingClientRect().bottom > 0 && !document.hidden;
+      if (visible) {
+        // a medida que el dron hace el picado, aparecen más
+        const k = hv.duration ? clamp(hv.currentTime / hv.duration, 0, 1) : 0;
+        acc += dt * (.5 + 3.2 * k);
+        while (acc > 1 && box.childElementCount < (innerWidth < 700 ? 16 : 34)) {
+          acc -= 1;
+          const r = Math.random(), orange = r < .3, word = orange && r < .09 + .1 * k;
+          spawn(orange, word ? WORDS[wi++ % WORDS.length] : '');
+        }
+      }
+      requestAnimationFrame(tick);
+    })(last);
+  }
   /* ---------- horizonte que se abre al bajar ---------- */
   const reveals = [...document.querySelectorAll('.reveal')];
   const sm = (a, b, p) => clamp((p - a) / (b - a), 0, 1);
@@ -219,7 +252,10 @@
       const rw = w0 + (w1 - w0) * sm(.05, .8, e);
       im.style.setProperty('--rw', rw + 'px'); im.style.setProperty('--rh', rw * R3 + 'px');
       st.style.setProperty('--o1', sm(.3, .5, p)); st.style.setProperty('--o2', sm(.45, .65, p)); st.style.setProperty('--o3', sm(.6, .8, p));
-      st.style.setProperty('--ln', sm(.0, .35, p));
+      st.style.setProperty('--gap', rw * .98 + 'px');
+      st.style.setProperty('--out', sm(.12, .55, p).toFixed(3));
+      st.style.setProperty('--cue', (1 - sm(0, .08, p)).toFixed(3));
+      st.classList.toggle('rest', p < .02);
     });
   }
   addEventListener('scroll', onScroll, { passive: true }); onScroll();

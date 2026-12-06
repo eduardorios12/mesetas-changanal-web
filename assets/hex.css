@@ -78,7 +78,7 @@
 
 /* ---------- horizonte (hero) ---------- */
 .hz{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
-.hz-line{position:absolute;left:0;right:0;top:var(--hzy,62%);height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85) 18%,rgba(255,255,255,.85) 82%,transparent);
+.hz-line{position:absolute;left:0;right:0;top:var(--hzy,74%);height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85) 18%,rgba(255,255,255,.85) 82%,transparent);
   transform:scaleX(0);transform-origin:50% 50%;animation:hzdraw 2.2s .3s cubic-bezier(.6,0,.2,1) forwards}
 @keyframes hzdraw{to{transform:scaleX(1)}}
 .hz-sun{position:absolute;left:50%;top:var(--hzy,62%);width:120px;height:138.6px;margin-left:-60px;
@@ -181,3 +181,40 @@
 .honey.focus .honey-close{opacity:1;transform:scale(1) rotate(0);pointer-events:auto}
 .honey-close:hover{background:var(--c4)}
 .hero.nohz .hz-line{display:none}
+/* ---------- ronda 3 ---------- */
+/* botón Cotizar en el menú */
+.top nav a.nav-cot{background:var(--c5);color:#fff;line-height:36px;align-self:center;margin-left:12px;padding:0 18px;font-family:"Open Sans",sans-serif;letter-spacing:.06em}
+.top nav a.nav-cot:hover{background:var(--c4);color:#fff}
+@media(max-width:1000px){.top nav a.nav-cot{align-self:stretch;margin:0;line-height:65px;text-align:left;padding:0 30px}}
+.hero-btns{display:flex;gap:12px;flex-wrap:wrap;margin:30px 0 0}
+.hero .hero-btns .btn{margin-top:0;display:inline-block}
+.btn.ghost-w{background:transparent;border-color:rgba(255,255,255,.8);color:#fff}.btn.ghost-w:hover{background:var(--c4)}
+.hx-cot{display:block;margin-top:10px;font:400 11px "Open Sans",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--c5)}
+.hx-cot:hover{color:#fff}
+/* burbujas de hexágonos en el picado del dron */
+.bubs{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.bub{position:absolute;bottom:-140px;left:var(--x);width:var(--s);height:calc(var(--s) * 1.1547);animation:bubup var(--t) linear forwards}
+.bub svg{width:100%;height:100%;overflow:visible;animation:bubspin var(--t) ease-in-out forwards}
+.bub polygon{fill:rgba(255,255,255,.06);stroke:rgba(255,255,255,.85);stroke-width:1.3;vector-effect:non-scaling-stroke}
+.bub.or polygon{fill:rgba(255,153,102,.12);stroke:var(--c5);stroke-width:2}
+.bub b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:400 10px "Open Sans",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+@keyframes bubup{0%{transform:translate(0,0) scale(.4);opacity:0}12%{opacity:1}50%{transform:translate(var(--sw),calc(-55vh)) scale(1)}88%{opacity:.9}100%{transform:translate(calc(var(--sw) * -.6),calc(-110vh)) scale(1.1);opacity:0}}
+@keyframes bubspin{from{transform:rotate(0)}to{transform:rotate(var(--r))}}
+/* pantalla negra: la barra se abre hacia los lados */
+.reveal-bar{position:absolute;top:50%;height:2px;background:rgba(255,255,255,.8);z-index:2;transition:opacity .3s}
+.reveal-bar.l{left:0;right:calc(50% + var(--gap,60px));transform:translateX(calc(var(--out,0) * -100%))}
+.reveal-bar.r{right:0;left:calc(50% + var(--gap,60px));transform:translateX(calc(var(--out,0) * 100%))}
+.reveal-st.rest .reveal-bar.l{animation:barl 2.2s ease-in-out infinite}
+.reveal-st.rest .reveal-bar.r{animation:barr 2.2s ease-in-out infinite}
+@keyframes barl{0%,100%{transform:translateX(0)}50%{transform:translateX(-14px)}}
+@keyframes barr{0%,100%{transform:translateX(0)}50%{transform:translateX(14px)}}
+.reveal-cue{position:absolute;left:50%;top:calc(50% + 90px);transform:translateX(-50%);z-index:3;display:flex;flex-direction:column;align-items:center;gap:10px;
+  font:400 11px "Open Sans",sans-serif;letter-spacing:.3em;text-transform:uppercase;color:rgba(255,255,255,.85);opacity:var(--cue,1)}
+.reveal-cue i{width:16px;height:16px;border:solid var(--c5);border-width:2px 0 0 2px;transform:rotate(45deg);animation:cue 1.6s ease-in-out infinite}
+@keyframes cue{0%,100%{transform:translateY(6px) rotate(45deg);opacity:.5}50%{transform:translateY(-6px) rotate(45deg);opacity:1}}
+.reveal-cta{opacity:var(--o3,0);margin-top:26px!important}
+.reveal-line{display:none}
+@media(prefers-reduced-motion:reduce){.bubs{display:none}}
+.top nav{align-items:center}@media(max-width:1000px){.top nav{align-items:stretch}}.top nav a{white-space:nowrap}
+@media(min-width:1001px) and (max-width:1560px){.top-in{padding:0 36px}.logo img{width:210px}.top nav a{padding:0 7px;font-size:12px;letter-spacing:.08em}.top nav a.nav-cot{margin-left:8px;padding:0 14px}}
+@media(min-width:1001px) and (max-width:1220px){.top nav a{padding:0 5px;font-size:11px;letter-spacing:.05em}.logo img{width:180px}}
