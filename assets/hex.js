@@ -73,6 +73,45 @@
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { assemble(h); io.disconnect(); } }), { threshold: .15 });
     io.observe(h);
     const items = [...h.querySelectorAll(':scope > .hx')];
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'honey-close'; closeBtn.type = 'button'; closeBtn.setAttribute('aria-label', 'Cerrar y volver a armar el panal'); closeBtn.textContent = '×';
+    h.appendChild(closeBtn);
+    const FOCUS = ['--nx', '--ny', '--fs', '--fr', '--dl'];
+    function unfocus() {
+      if (!h.classList.contains('focus')) return;
+      h.classList.remove('focus'); h.classList.add('unfocus');
+      items.forEach((o, n) => { o.classList.remove('flip', 'chosen'); o.setAttribute('aria-pressed', 'false'); FOCUS.forEach(p => o.style.removeProperty(p)); o.style.setProperty('--dl', (n % 6) * .04 + 's'); });
+      clearTimeout(h._uf); h._uf = setTimeout(() => { h.classList.remove('unfocus'); items.forEach(o => o.style.removeProperty('--dl')); }, 1100);
+    }
+    function focus(el) {
+      h.classList.remove('unfocus', 'hovering'); clearTimeout(h._uf);
+      h.classList.add('focus');
+      const w = h._w, hh = w * R3, H = h.offsetHeight, W = h.clientWidth, b = h.getBoundingClientRect();
+      const big = W < 600 ? 1.45 : 1.3;
+      // el elegido viaja al centro de lo que se ve del panal
+      const tx = W / 2, ty = clamp(innerHeight / 2 - b.top, hh * big / 2, Math.max(hh * big / 2, H - hh * big / 2));
+      items.forEach((o, n) => {
+        o.classList.toggle('chosen', o === el);
+        if (o === el) {
+          o.style.setProperty('--nx', tx - o._c[0] + 'px'); o.style.setProperty('--ny', ty - o._c[1] + 'px');
+          o.style.setProperty('--fs', big); o.style.setProperty('--fr', '0deg'); o.style.setProperty('--dl', '0s');
+          return;
+        }
+        // los demás se abren en órbita alrededor del elegido, más chicos y girados
+        let dx = o._c[0] - tx, dy = o._c[1] - ty; const d = Math.hypot(dx, dy) || 1;
+        const ring = Math.max(d, w * 1.15) * 1.18, a = Math.atan2(dy, dx) + (Math.random() - .5) * .5;
+        const nx = tx + Math.cos(a) * ring, ny = ty + Math.sin(a) * ring;
+        o.style.setProperty('--nx', nx - o._c[0] + 'px'); o.style.setProperty('--ny', ny - o._c[1] + 'px');
+        o.style.setProperty('--fs', (.62 + Math.random() * .14).toFixed(2));
+        o.style.setProperty('--fr', ((Math.random() - .5) * 50).toFixed(0) + 'deg');
+        o.style.setProperty('--dl', (Math.min(d / w, 4) * .05).toFixed(2) + 's');
+      });
+      closeBtn.style.left = tx + w * big * .36 + 'px'; closeBtn.style.top = ty - hh * big * .5 + 'px';
+    }
+    closeBtn.addEventListener('click', e => { e.stopPropagation(); unfocus(); });
+    h.addEventListener('click', e => { if (e.target === h) unfocus(); });
+    addEventListener('keydown', e => { if (e.key === 'Escape') unfocus(); });
+    h._unfocus = unfocus;
 
     items.forEach(el => {
       el.tabIndex = 0;
@@ -81,6 +120,7 @@
       const tilt = el.querySelector('.hx-tilt');
       el.addEventListener('pointerenter', e => {
         if (e.pointerType !== 'mouse') return;
+        if (h.classList.contains('focus')) { playable(el, true); return; }
         h.classList.add('hovering');
         playable(el, true);
         const w = h._w;
@@ -105,15 +145,17 @@
         h.classList.remove('hovering');
         playable(el, false);
         ['--rx', '--ry', '--px', '--py', '--shx', '--shy'].forEach(p => el.style.removeProperty(p));
-        items.forEach(o => { o.style.removeProperty('--nx'); o.style.removeProperty('--ny'); });
+        if (!h.classList.contains('focus')) items.forEach(o => { o.style.removeProperty('--nx'); o.style.removeProperty('--ny'); });
       });
       const act = e => {
         if (e.target.closest('a')) return;           // los links del reverso funcionan normal
         if (el.dataset.video && !el.classList.contains('flip')) { openVideo(el.dataset.video, el.dataset.poster); return; }
         if (el.dataset.href && el.classList.contains('flip') && !el.querySelector('.hx-back a')) { location.href = el.dataset.href; return; }
         const on = !el.classList.contains('flip');
+        if (!on) { unfocus(); return; }
         items.forEach(o => { if (o !== el && o.classList.contains('flip')) { o.classList.remove('flip'); o.setAttribute('aria-pressed', 'false'); } });
-        el.classList.toggle('flip', on); el.setAttribute('aria-pressed', on);
+        el.classList.add('flip'); el.setAttribute('aria-pressed', 'true');
+        focus(el);
         h.dataset.played = '1';
       };
       el.addEventListener('click', act);
@@ -132,7 +174,7 @@
 
   const honeys = [...document.querySelectorAll('.honey')];
   honeys.forEach(setupHoney);
-  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => honeys.forEach(layout), 120); });
+  let rt, lastW = innerWidth; addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(() => honeys.forEach(h => { h._unfocus && h._unfocus(); layout(h); }), 120); });
 
   /* ---------- video en ventana ---------- */
   function openVideo(src, poster) {

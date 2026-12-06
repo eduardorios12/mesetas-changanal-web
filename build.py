@@ -23,7 +23,7 @@ def S(t):  # texto propuesto, por confirmar
 def sep(): return '<div class="sep"></div>'
 
 # ---------------- JUEGO DE HEXÁGONOS ----------------
-HZ = '<div class="hz" data-n="8" aria-hidden="true"><i class="hz-line"></i><i class="hz-sun"></i></div>'
+HZ = '<div class="hz" data-n="8" aria-hidden="true"><i class="hz-line"></i></div>'
 HEXPTS = '<svg class="hx-line" viewBox="0 0 100 115.47" preserveAspectRatio="none" aria-hidden="true"><polygon points="50,1.5 98.5,29.2 98.5,86.3 50,114 1.5,86.3 1.5,29.2"/></svg>'
 H_PATH = '<path class="h" d="M0 0h6.25v54h13.5V0H26v66h-6.25v-6.25H6.25V66H0z"/>'  # figura H del logo, 26 x 66: no deformar
 
@@ -178,7 +178,7 @@ explora = [
     hx("/img/landing/atardecer-casas-900.webp", "Precios", back("5", "sitios disponibles, desde $58 millones. Pie 20% y crédito directo.", "/precio", "Ver precios"), small="05"),
 ]
 write("index.html", "Mesetas Changanal | Parcelas en Playa Grande, Tongoy", "/", f'''
-<section class="hero home"><video autoplay muted loop playsinline poster="{U}2023/12/Playa-Grande-1.jpg"><source src="{U}2024/12/Home-Mesetas.mp4" type="video/mp4"></video>{HZ}
+<section class="hero home nohz"><video autoplay muted loop playsinline poster="/img/media/hero-dron-mar.webp"><source src="/img/media/hero-dron-mar-540.mp4" type="video/mp4" media="(max-width: 700px)"><source src="/img/media/hero-dron-mar.mp4" type="video/mp4"></video>{HZ}
 <div class="hero-in"><p class="pre">Playa Grande / Tongoy / Coquimbo</p><h1>Tu lugar para vivir!</h1>
 <p class="post"><a href="/master-plan">Conoce nuestra <strong>segunda etapa!</strong></a></p></div><a class="down" href="#main" aria-label="Bajar"></a></section>
 <main id="main">
@@ -341,7 +341,7 @@ precio_cells = [
     hx("/img/landing/humedal-900.webp", "Agenda tu visita", back("Visita", "Conoce el lugar con nuestro equipo: km 6 camino a Puerto Aldea, desde Tongoy.", "/agenda-tu-visita", "Agendar"), small="Siguiente paso"),
 ]
 write("precio.html", "Precios | Mesetas Changanal", "/precio", f'''
-<section class="price-hero" style="--hzy:67%;background-image:url('/img/landing/atardecer-casas-1600.webp')">{HZ}<div class="hero-in">
+<section class="price-hero" style="--hzy:53%;background-image:url('/img/media/clusters-mar-2400.webp')">{HZ}<div class="hero-in">
 <p class="pre">Etapa 2 · Últimos 5 sitios</p><h1>Desde <b>$58 millones</b></h1>
 <p class="lead">Parcelas frente al mar en Playa Grande de Tongoy. Pie de 20% y saldo en cuotas con crédito directo, flexible según cada caso.</p>
 <a class="btn" href="/agenda-tu-visita">Agenda tu visita</a></div><a class="down" href="#main" aria-label="Bajar"></a></section>
