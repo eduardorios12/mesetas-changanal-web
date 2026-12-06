@@ -200,6 +200,12 @@ write("index.html", "Mesetas Changanal | Parcelas en Playa Grande, Tongoy", "/",
 {MAPA_INTERACTIVO('<p><strong>Explora con nuestro mapa interactivo:</strong> Navega por nuestras parcelas y descubre fácilmente nuestras atracciones</p>')}
 </main>''')
 
+# Alternativa artística (sin enlazar desde el menú): estrellas que se unen y forman el master plan en el cielo
+_h = open(os.path.join(OUT, "index.html"), encoding="utf-8").read()
+_h = _h.replace('<section class="reveal"', '<section class="reveal stars"', 1).replace('<div class="reveal-img"></div>', '<div class="reveal-img"></div><canvas class="sky" aria-hidden="true"></canvas>', 1)
+_h = _h.replace('<head>', '<head><meta name="robots" content="noindex">', 1)
+open(os.path.join(OUT, "inicio-estrellas.html"), "w", encoding="utf-8").write(_h)
+
 # ---------------- MASTER PLAN ----------------
 def wp(sub, names): return [sub + n for n in names]
 clusters = [

@@ -230,3 +230,11 @@
 .down:hover .h3d i,.down:focus-visible .h3d i{background:var(--c5);transform:translateY(3px) rotate(60deg);animation:none}
 .down:hover::before{border-color:var(--c5)}
 @media(max-width:700px){.hz-out{display:none}}
+
+/* alternativa: estrellas → master plan en el cielo */
+.reveal.stars{height:300vh;background:#0d1020}
+.reveal.stars .reveal-st{background:radial-gradient(120% 90% at 50% 0%,#1a2140 0%,#0d1020 60%,#07080f 100%)}
+.reveal.stars .reveal-img{clip-path:none;transform:none;--m:linear-gradient(0deg,#000 calc(var(--rise,0) * 135% - 35%),transparent calc(var(--rise,0) * 135%));-webkit-mask-image:var(--m);mask-image:var(--m)}
+.reveal.stars .reveal-img::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(9,12,28,.86) 0%,rgba(13,16,34,.55) 26%,rgba(13,16,34,.1) 46%,rgba(13,16,34,0) 60%)}
+.reveal.stars canvas.sky{position:absolute;inset:0;z-index:1;pointer-events:none}
+@media(max-width:700px){.reveal.stars{height:260vh}}

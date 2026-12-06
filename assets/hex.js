@@ -270,6 +270,7 @@
     reveals.forEach(r => {
       const b = r.getBoundingClientRect(), span = b.height - innerHeight;
       const p = clamp(-b.top / span, 0, 1), e = p * p * (3 - 2 * p);
+      if (r._sky) { r._sky.scroll(p); return; }
       const st = r.querySelector('.reveal-st'), im = r.querySelector('.reveal-img');
       const W = st.clientWidth, H = st.clientHeight;
       const w0 = Math.min(W, H) * .09, w1 = Math.max(W, H * 1.2) * .95;
@@ -286,6 +287,92 @@
       st.classList.toggle('rest', p < .02);
     });
   }
+  /* ---------- alternativa: estrellas que se unen y dibujan el master plan en el cielo ---------- */
+  reveals.filter(r => r.classList.contains('stars')).forEach(r => {
+    const st = r.querySelector('.reveal-st'), im = r.querySelector('.reveal-img'), cv = r.querySelector('canvas.sky');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    const ease = t => t * t * (3 - 2 * t);
+    // panal tipo master plan: hexágonos con punta arriba, en coordenadas axiales
+    const cells = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1], [2, -1], [-1, 2], [-2, 1]];
+    const S3 = Math.sqrt(3), vmap = new Map(), verts = [], edges = new Set();
+    const vid = (x, y) => { const k = Math.round(x * 100) + ',' + Math.round(y * 100); if (!vmap.has(k)) { vmap.set(k, verts.length); verts.push({ x, y }); } return vmap.get(k); };
+    cells.forEach(([q, rr]) => {
+      const cx = S3 * (q + rr / 2), cy = 1.5 * rr, ids = [];
+      for (let k = 0; k < 6; k++) { const a = Math.PI / 180 * (60 * k - 90); ids.push(vid(cx + Math.cos(a), cy + Math.sin(a))); }
+      ids.forEach((a, k) => { const b = ids[(k + 1) % 6]; edges.add(a < b ? a + '-' + b : b + '-' + a); });
+    });
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    verts.forEach(v => { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); });
+    const bw = x1 - x0, bh = y1 - y0, asp = bh / bw;
+    verts.forEach(v => { v.x = (v.x - (x0 + x1) / 2) / bw; v.y = (v.y - (y0 + y1) / 2) / bw; v.sx = rnd(.04, .96); v.sy = rnd(.06, .9); v.d = Math.hypot(v.x, v.y * 1.3); v.o = Math.random() < .22; v.tw = rnd(0, 6.3); });
+    const maxD = Math.max(...verts.map(v => v.d));
+    const E = [...edges].map(k => { const [a, b] = k.split('-').map(Number); const d = (verts[a].d + verts[b].d) / 2 / maxD; return { a, b, d: d + rnd(-.08, .08) }; });
+    verts.forEach(v => v.st = .03 + .16 * v.d / maxD + rnd(0, .04));
+    let stars = [], W = 0, H = 0, dpr = 1, P = 0, on = false;
+    function size() {
+      dpr = Math.min(2, devicePixelRatio || 1); W = st.clientWidth; H = st.clientHeight;
+      cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      const n = Math.round(clamp(W * H / 3400, 160, 420));
+      stars = Array.from({ length: n }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() < .08 ? rnd(1.3, 1.9) : rnd(.4, 1.1), a: rnd(.35, .95), tw: rnd(0, 6.3), sp: rnd(.6, 2.2) }));
+      draw(performance.now());
+    }
+    function draw(t) {
+      const ts = RM ? 0 : t / 1000, p = P;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+      const land = ease(sm(.38, .62, p)), mv = ease(sm(.36, .6, p));
+      // estrellas de fondo: al aparecer la tierra se quedan solo en el cielo
+      for (const s of stars) {
+        const y = s.y * H, sky = 1 - land * sm(.2, .42, s.y);
+        const a = s.a * (.65 + .35 * Math.sin(ts * s.sp + s.tw)) * sky * (1 - .35 * land);
+        if (a < .02) continue;
+        ctx.globalAlpha = a; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x * W, y, s.r, 0, 6.283); ctx.fill();
+      }
+      // dos estados del dibujo: grande al centro (oscuro) y arriba en el cielo, achatado como reflejo del suelo
+      const wBig = Math.min(W * .66, H * .6 / asp), wSky = Math.min(W * .62, H * .2 / (asp * .62));
+      const cw = wBig + (wSky - wBig) * mv, sq = 1 - .38 * mv;
+      const cx = W / 2, cy = H * (.44 + (.175 - .44) * mv);
+      const pos = verts.map(v => {
+        const k = ease(sm(v.st, v.st + .2, p));
+        const tx = cx + v.x * cw, ty = cy + v.y * cw * sq;
+        return { x: v.sx * W + (tx - v.sx * W) * k, y: v.sy * H + (ty - v.sy * H) * k, k };
+      });
+      // líneas: crecen del centro hacia afuera
+      ctx.lineCap = 'round'; ctx.lineWidth = 1.2 + .4 * (1 - mv);
+      ctx.shadowColor = 'rgba(255,190,150,.7)'; ctx.shadowBlur = 6;
+      for (const e of E) {
+        const k = ease(sm(.16 + .2 * e.d, .26 + .2 * e.d, p)); if (k <= 0) continue;
+        const A = pos[e.a], B = pos[e.b];
+        ctx.globalAlpha = (.55 + .2 * Math.sin(ts * .8 + e.d * 6)) * (.85 + .15 * (1 - land));
+        ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(A.x + (B.x - A.x) * k, A.y + (B.y - A.y) * k); ctx.stroke();
+      }
+      // vértices: estrellas del dibujo (algunas en naranjo de marca)
+      ctx.shadowBlur = 10;
+      verts.forEach((v, i) => {
+        const P2 = pos[i], tw = .75 + .25 * Math.sin(ts * 1.6 + v.tw);
+        ctx.globalAlpha = (.6 + .4 * P2.k) * tw; ctx.fillStyle = v.o ? '#ff9966' : '#fff'; ctx.shadowColor = v.o ? 'rgba(255,153,102,.9)' : 'rgba(255,255,255,.9)';
+        ctx.beginPath(); ctx.arc(P2.x, P2.y, (1.1 + .9 * P2.k) * (v.o ? 1.25 : 1), 0, 6.283); ctx.fill();
+      });
+      ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    }
+    (function loop(t) { if (on && !RM) draw(t); requestAnimationFrame(loop); })(0);
+    new IntersectionObserver(es => es.forEach(x => on = x.isIntersecting)).observe(r);
+    r._sky = {
+      scroll(p) {
+        P = p; if (!W) size();
+        im.style.setProperty('--rise', ease(sm(.36, .64, p)).toFixed(3));
+        st.style.setProperty('--o1', sm(.6, .72, p)); st.style.setProperty('--o2', sm(.66, .78, p)); st.style.setProperty('--o3', sm(.74, .88, p));
+        const by = Math.min(150, H * .19);
+        st.style.setProperty('--bary', `calc(50% + ${by}px)`);
+        st.style.setProperty('--gap', (62 + W / 2 * ease(sm(.02, .3, p))).toFixed(1) + 'px');
+        st.style.setProperty('--out', sm(.14, .4, p).toFixed(3));
+        st.style.setProperty('--cue', (1 - sm(0, .06, p)).toFixed(3));
+        st.classList.toggle('rest', p < .02);
+        if (RM || !on) draw(performance.now());
+      }
+    };
+    addEventListener('resize', size); size();
+  });
   addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
   /* ---------- clúster interactivo ---------- */
