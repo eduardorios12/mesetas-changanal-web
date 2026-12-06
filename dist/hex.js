@@ -204,38 +204,62 @@
     }
   });
   const hero = document.querySelector('.hero');
-  /* ---------- burbujas de hexágonos sobre el video del inicio ---------- */
+  /* ---------- engranajes: hexágonos que giran sobre su eje y crecen con cada vuelta ---------- */
   const hv = document.querySelector('.hero.home video');
   if (hv && !RM) {
-    const box = document.createElement('div'); box.className = 'bubs'; box.setAttribute('aria-hidden', 'true');
+    const box = document.createElement('div'); box.className = 'gears'; box.setAttribute('aria-hidden', 'true');
     hv.after(box);
-    const WORDS = ['Mesetas', 'Comunidad', 'Ecología', 'Arquitectura', 'Horizonte', 'Tu viaje', 'Humedal', 'Playa Grande'];
-    let wi = 0, acc = 0, last = performance.now();
-    const PTS = '<svg viewBox="0 0 100 115.47"><polygon points="50,1 99,29.4 99,86.1 50,114.5 1,86.1 1,29.4"/></svg>';
-    function spawn(orange, word) {
-      const b = document.createElement('i');
-      b.className = 'bub' + (orange ? ' or' : '');
-      const s = word ? (innerWidth < 700 ? rnd(64, 80) : rnd(84, 112)) : rnd(14, orange ? 58 : 46);
-      b.style.cssText = `--x:${rnd(2, 94)}%;--s:${s}px;--t:${rnd(7, 12).toFixed(1)}s;--sw:${rnd(-60, 60).toFixed(0)}px;--r:${(Math.random() < .5 ? -1 : 1) * rnd(90, 300).toFixed(0)}deg`;
-      b.innerHTML = PTS + (word ? `<b>${word}</b>` : '');
-      b.addEventListener('animationend', e => { if (e.target === b) b.remove(); });
-      box.appendChild(b);
-    }
-    (function tick(now) {
-      const dt = Math.min(.1, (now - last) / 1000); last = now;
-      const visible = hero.getBoundingClientRect().bottom > 0 && !document.hidden;
-      if (visible) {
-        // a medida que el dron hace el picado, aparecen más
-        const k = hv.duration ? clamp(hv.currentTime / hv.duration, 0, 1) : 0;
-        acc += dt * (.5 + 3.2 * k);
-        while (acc > 1 && box.childElementCount < (innerWidth < 700 ? 16 : 34)) {
-          acc -= 1;
-          const r = Math.random(), orange = r < .3, word = orange && r < .09 + .1 * k;
-          spawn(orange, word ? WORDS[wi++ % WORDS.length] : '');
+    const SVG = '<svg viewBox="-52 -60 104 120"><polygon points="0,-57.7 50,-28.9 50,28.9 0,57.7 -50,28.9 -50,-28.9"/></svg>';
+    let cells = [], used = new Set();
+    // grilla hexagonal fija: todos los engranajes caen sobre la misma trama, como el trazado del proyecto
+    function grid() {
+      const W = hero.clientWidth, H = hero.clientHeight, step = W < 700 ? 92 : 150;
+      cells = [];
+      // deja libre el bloque del título (medido en pantalla, con margen)
+      const hb = hero.getBoundingClientRect(), m = step * .55;
+      let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;
+      hero.querySelectorAll('.hero-in > *').forEach(e => { const r = e.getBoundingClientRect(); bx0 = Math.min(bx0, r.left); by0 = Math.min(by0, r.top); bx1 = Math.max(bx1, r.left + Math.min(r.width, 620)); by1 = Math.max(by1, r.bottom); });
+      bx0 -= hb.left + m; bx1 -= hb.left - m; by0 -= hb.top + m; by1 -= hb.top - m;
+      for (let r = 0, y = step * .6; y < H - step * .3; r++, y += step * .866)
+        for (let x = (r % 2 ? step / 2 : 0) + step * .5; x < W - step * .3; x += step) {
+          const inText = x > bx0 && x < bx1 && y > by0 && y < by1;
+          if (!inText) cells.push([x, y]);
         }
-      }
-      requestAnimationFrame(tick);
-    })(last);
+    }
+    grid(); addEventListener('resize', grid);
+    const MAXN = () => innerWidth < 700 ? 5 : 9;
+    function gear() {
+      const free = cells.map((c, i) => i).filter(i => !used.has(i));
+      if (!free.length) return;
+      const ci = free[Math.floor(Math.random() * free.length)]; used.add(ci);
+      const [x, y] = cells[ci];
+      const g = document.createElement('i'); g.className = 'gear';
+      g.style.left = x + 'px'; g.style.top = y + 'px';
+      const base = innerWidth < 700 ? 34 : 52;
+      g.style.setProperty('--sz', base + 'px');
+      g.innerHTML = SVG; box.appendChild(g);
+      let rot = 0, sc = .5, dir = Math.random() < .5 ? 1 : -1, turns = 0;
+      const set = () => { g.style.transform = `translate(-50%,-50%) rotate(${rot}deg) scale(${sc.toFixed(3)})`; };
+      set(); requestAnimationFrame(() => g.classList.add('on'));
+      const tick = () => {
+        if (!g.isConnected) return;
+        turns++; rot += dir * 60; dir = -dir;          // una vuelta de engranaje: 60°, alternando el sentido
+        sc *= 1.12;                                     // cada vuelta crece un 12 %
+        set();
+        if (sc > 1.05) g.classList.add('or');          // pasado el tamaño, el contorno se vuelve naranjo
+        if (turns >= 9) { setTimeout(() => { g.classList.remove('on'); setTimeout(() => { g.remove(); used.delete(ci); }, 900); }, 1200); return; }
+        setTimeout(tick, 1500 + Math.random() * 500);
+      };
+      setTimeout(tick, 700 + Math.random() * 800);
+    }
+    (function loop() {
+      const visible = hero.getBoundingClientRect().bottom > 0 && !document.hidden;
+      // a medida que el dron hace el picado, se activan más engranajes
+      const k = hv.duration ? clamp(hv.currentTime / hv.duration, 0, 1) : .3;
+      const target = Math.round(2 + (MAXN() - 2) * k);
+      if (visible && box.childElementCount < target) gear();
+      setTimeout(loop, 700);
+    })();
   }
   /* ---------- horizonte que se abre al bajar ---------- */
   const reveals = [...document.querySelectorAll('.reveal')];
