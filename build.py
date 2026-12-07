@@ -183,7 +183,7 @@ write("index.html", "Mesetas Changanal | Parcelas en Playa Grande, Tongoy", "/",
 <p class="post"><a href="/master-plan">Conoce nuestra <strong>segunda etapa!</strong></a></p>
 <p class="hero-btns"><a class="btn" href="{COT('hero-inicio')}">Cotizar</a></p></div><a class="down" href="#main" aria-label="Bajar"><span class="h3d" aria-hidden="true"><i></i><i></i><i></i></span></a></section>
 <main id="main">
-{honey_sec("Explora", "Mesetas Changanal", "Un proyecto pensado en hexágonos, frente al mar. Cada pieza esconde algo más.", explora, 3, "horizon", "/img/landing/hexagonos-1600.webp")}
+{honey_sec("Explora", "Mesetas Changanal", "Un proyecto pensado en clústeres hexagonales, frente al mar. Cada pieza esconde algo más.", explora, 3, "horizon", "/img/landing/hexagonos-1600.webp")}
 <section class="reveal stars" style="--img:url('/img/landing/hero-2400.webp')"><div class="reveal-st"><div class="reveal-img"></div><canvas class="sky" aria-hidden="true"></canvas><i class="reveal-bar l"></i><i class="reveal-bar r"></i>
 <span class="reveal-cue" aria-hidden="true"><i></i>Desliza</span>
 <div class="reveal-txt"><p class="pre">Horizonte</p><h2><span>Primero el paisaje,</span><br><span>después la parcela.</span></h2>
