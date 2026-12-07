@@ -180,7 +180,6 @@ write("index.html", "Mesetas Changanal | Parcelas en Playa Grande, Tongoy", "/",
 <section class="hero home nohz"><video autoplay muted loop playsinline poster="/img/media/hero-dron-mar.webp"><source src="/img/media/hero-dron-mar-540.mp4" type="video/mp4" media="(max-width: 700px)"><source src="/img/media/hero-dron-mar.mp4" type="video/mp4"></video>{HZ}
 <div class="hero-in"><p class="pre">Playa Grande / Tongoy / Coquimbo</p><h1>Tu lugar para vivir!</h1>
 <p class="ult">Últimas parcelas disponibles</p>
-<p class="post"><a href="/master-plan">Conoce nuestra <strong>segunda etapa!</strong></a></p>
 <p class="hero-btns"><a class="btn" href="{COT('hero-inicio')}">Cotizar</a></p></div><a class="down" href="#main" aria-label="Bajar"><span class="h3d" aria-hidden="true"><i></i><i></i><i></i></span></a></section>
 <main id="main">
 {honey_sec("Explora", "Mesetas Changanal", "Un proyecto pensado en clústeres hexagonales, frente al mar. Cada pieza esconde algo más.", explora, 3, "horizon", "/img/landing/hexagonos-1600.webp")}
