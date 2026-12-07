@@ -188,23 +188,25 @@ write("index.html", "Mesetas Changanal | Parcelas en Playa Grande, Tongoy", "/",
 <p class="hero-btns"><a class="btn" href="{COT('hero-inicio')}">Cotizar</a></p></div><a class="down" href="#main" aria-label="Bajar"><span class="h3d" aria-hidden="true"><i></i><i></i><i></i></span></a></section>
 <main id="main">
 {honey_sec("Explora", "Mesetas Changanal", "Un proyecto pensado en hexágonos, frente al mar. Cada pieza esconde algo más.", explora, 3, "horizon", "/img/landing/hexagonos-1600.webp")}
-<section class="proyecto" style="background-image:url('{U}2024/12/Home-Nuestro-Proyecto.webp')"><div class="wrap proyecto-in">
-<div class="pbox rv"><h2>Nuestro<br>Proyecto</h2>{sep()}<p>Mesetas Changanal es un proyecto de urbanismo rural e implementación de infraestructura con una visión ecológica basada en principios de bienestar e integración con el entorno natural.</p></div>
-<div class="pbox small rv"><p>El diseño general proyecto, ideado por la oficina Chileno-Alemana <a href="https://www.instagram.com/gun_architects/" target="_blank" rel="noopener">GUN Arquitectos</a>, implementa una arquitectura integrada al entorno natural, con redes subterráneas de agua y energía, predominio de espacios comunes equipados, baja emisión lumínica y un paisajismo abundante en flora nativa. El proyecto nace hace 12 años, emplazado frente al mar sobre una de las terrazas geológicas de la playa grande de Tongoy.</p></div>
-</div></section>
-<section class="reveal" style="--img:url('/img/landing/hero-2400.webp')"><div class="reveal-st"><div class="reveal-img"></div><i class="reveal-bar l"></i><i class="reveal-bar r"></i>
+<section class="reveal stars" style="--img:url('/img/landing/hero-2400.webp')"><div class="reveal-st"><div class="reveal-img"></div><canvas class="sky" aria-hidden="true"></canvas><i class="reveal-bar l"></i><i class="reveal-bar r"></i>
 <span class="reveal-cue" aria-hidden="true"><i></i>Desliza</span>
 <div class="reveal-txt"><p class="pre">Horizonte</p><h2><span>Primero el paisaje,</span><br><span>después la parcela.</span></h2>
 <p>Frente al mar, sobre una de las terrazas geológicas de la playa grande de Tongoy.</p>
 <p class="reveal-cta"><a class="btn" href="{COT('horizonte')}">Cotizar mi sitio</a></p></div></div></section>
+<section class="proyecto" style="background-image:url('{U}2024/12/Home-Nuestro-Proyecto.webp')"><div class="wrap proyecto-in">
+<div class="pbox rv"><h2>Nuestro<br>Proyecto</h2>{sep()}<p>Mesetas Changanal es un proyecto de urbanismo rural e implementación de infraestructura con una visión ecológica basada en principios de bienestar e integración con el entorno natural.</p></div>
+<div class="pbox small rv"><p>El diseño general proyecto, ideado por la oficina Chileno-Alemana <a href="https://www.instagram.com/gun_architects/" target="_blank" rel="noopener">GUN Arquitectos</a>, implementa una arquitectura integrada al entorno natural, con redes subterráneas de agua y energía, predominio de espacios comunes equipados, baja emisión lumínica y un paisajismo abundante en flora nativa. El proyecto nace hace 12 años, emplazado frente al mar sobre una de las terrazas geológicas de la playa grande de Tongoy.</p></div>
+</div></section>
 {MAPA_INTERACTIVO('<p><strong>Explora con nuestro mapa interactivo:</strong> Navega por nuestras parcelas y descubre fácilmente nuestras atracciones</p>')}
 </main>''')
 
-# Alternativa artística (sin enlazar desde el menú): estrellas que se unen y forman el master plan en el cielo
+# Respaldo de la versión anterior (ventana hexagonal, sin estrellas), sin enlazar
 _h = open(os.path.join(OUT, "index.html"), encoding="utf-8").read()
-_h = _h.replace('<section class="reveal"', '<section class="reveal stars"', 1).replace('<div class="reveal-img"></div>', '<div class="reveal-img"></div><canvas class="sky" aria-hidden="true"></canvas>', 1)
+_h = _h.replace('<section class="reveal stars"', '<section class="reveal"', 1).replace('<canvas class="sky" aria-hidden="true"></canvas>', '', 1)
 _h = _h.replace('<head>', '<head><meta name="robots" content="noindex">', 1)
-open(os.path.join(OUT, "inicio-estrellas.html"), "w", encoding="utf-8").write(_h)
+open(os.path.join(OUT, "inicio-hexagono.html"), "w", encoding="utf-8").write(_h)
+_h = open(os.path.join(OUT, "index.html"), encoding="utf-8").read().replace('<head>', '<head><meta name="robots" content="noindex">', 1)
+open(os.path.join(OUT, "inicio-estrellas.html"), "w", encoding="utf-8").write(_h)  # el enlace que ya se compartió sigue funcionando
 
 # ---------------- MASTER PLAN ----------------
 def wp(sub, names): return [sub + n for n in names]
