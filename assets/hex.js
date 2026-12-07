@@ -311,6 +311,7 @@
     verts.forEach(v => v.st = .03 + .16 * v.d / maxD + rnd(0, .04));
     // al final, las líneas se van de a una como estrellas fugaces (orden al azar)
     E.map(e => [Math.random(), e]).sort((a, b) => a[0] - b[0]).forEach(([, e], i) => { e.rank = i; e.flip = Math.random() < .5; });
+    verts.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).forEach(([, v], i) => v.gl = i);
     let fall = null, lockY = 0; const GAP = 110, DUR = 700;
     const locked = () => !RM && fall !== null && performance.now() < fall + E.length * GAP + DUR;
     const atLock = () => locked() && scrollY >= lockY - 2;
@@ -369,11 +370,19 @@
         ctx.lineWidth = 1.2 + .4 * (1 - mv);
       }
       // vértices: estrellas del dibujo (algunas en naranjo de marca)
-      ctx.shadowBlur = 10;
+      // al terminar las fugaces: los puntos se funden con el cielo (50 %) y titilan de a uno, alternados
+      const fEnd = fall === null ? Infinity : fall + E.length * GAP + DUR;
+      const melt = RM ? (fall === null ? 0 : 1) : ease(clamp((t - fEnd) / 1800, 0, 1));
       verts.forEach((v, i) => {
         const P2 = pos[i], tw = .75 + .25 * Math.sin(ts * 1.6 + v.tw);
-        ctx.globalAlpha = (.6 + .4 * P2.k) * tw; ctx.fillStyle = v.o ? '#ff9966' : '#fff'; ctx.shadowColor = v.o ? 'rgba(255,153,102,.9)' : 'rgba(255,255,255,.9)';
-        ctx.beginPath(); ctx.arc(P2.x, P2.y, (1.1 + .9 * P2.k) * (v.o ? 1.25 : 1), 0, 6.283); ctx.fill();
+        // turno de brillo: cada 0,75 s le toca a otro punto (orden fijo al azar), dura 1,6 s → nunca todos juntos
+        let glint = 0;
+        if (melt > 0 && !RM) { const c = ((t - fEnd) / 750 - v.gl + verts.length * 50) % verts.length; if (c < 2.1) glint = Math.sin(Math.PI * c / 2.1) ** 2; }
+        const a0 = (.6 + .4 * P2.k) * tw;
+        ctx.globalAlpha = a0 + (.5 + .32 * glint - a0) * melt;
+        ctx.shadowBlur = 10 + (3 + 9 * glint - 10) * melt;
+        ctx.fillStyle = v.o ? '#ff9966' : '#fff'; ctx.shadowColor = v.o ? 'rgba(255,153,102,.9)' : 'rgba(255,255,255,.9)';
+        ctx.beginPath(); ctx.arc(P2.x, P2.y, (1.1 + .9 * P2.k) * (v.o ? 1.25 : 1) * (1 + .25 * glint * melt), 0, 6.283); ctx.fill();
       });
       ctx.shadowBlur = 0; ctx.globalAlpha = 1;
     }
