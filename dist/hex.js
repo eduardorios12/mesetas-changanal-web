@@ -311,7 +311,14 @@
     verts.forEach(v => v.st = .03 + .16 * v.d / maxD + rnd(0, .04));
     // al final, las líneas se van de a una como estrellas fugaces (orden al azar)
     E.map(e => [Math.random(), e]).sort((a, b) => a[0] - b[0]).forEach(([, e], i) => { e.rank = i; e.flip = Math.random() < .5; });
-    let fall = null; const GAP = 130, DUR = 700;
+    let fall = null, lockY = 0; const GAP = 110, DUR = 700;
+    const locked = () => !RM && fall !== null && performance.now() < fall + E.length * GAP + DUR;
+    const atLock = () => locked() && scrollY >= lockY - 2;
+    addEventListener('wheel', ev => { if (ev.deltaY > 0 && atLock()) ev.preventDefault(); }, { passive: false });
+    let ty0 = 0;
+    addEventListener('touchstart', ev => { ty0 = ev.touches[0].clientY; }, { passive: true });
+    addEventListener('touchmove', ev => { if (ty0 - ev.touches[0].clientY > 0 && atLock()) ev.preventDefault(); }, { passive: false });
+    addEventListener('keydown', ev => { if ([' ', 'PageDown', 'ArrowDown', 'End'].includes(ev.key) && atLock()) ev.preventDefault(); });
     let stars = [], W = 0, H = 0, dpr = 1, P = 0, on = false;
     function size() {
       dpr = Math.min(2, devicePixelRatio || 1); W = st.clientWidth; H = st.clientHeight;
@@ -343,7 +350,6 @@
       // líneas: crecen del centro hacia afuera
       ctx.lineCap = 'round'; ctx.lineWidth = 1.2 + .4 * (1 - mv);
       ctx.shadowColor = 'rgba(255,190,150,.7)'; ctx.shadowBlur = 6;
-      if (p >= .86 && fall === null) fall = t; else if (p < .8) fall = null;
       for (const e of E) {
         const k = ease(sm(.16 + .2 * e.d, .26 + .2 * e.d, p)); if (k <= 0) continue;
         const A = pos[e.flip ? e.b : e.a], B = pos[e.flip ? e.a : e.b];
@@ -376,6 +382,11 @@
     r._sky = {
       scroll(p) {
         P = p; if (!W) size();
+        // el scroll no pasa a la sección siguiente hasta que terminen las estrellas fugaces
+        const b = r.getBoundingClientRect(), span = b.height - innerHeight;
+        lockY = scrollY + b.top + span * .9;
+        if (p >= .86 && fall === null && b.bottom > 0) fall = performance.now(); else if (p < .8) fall = null;
+        if (locked() && scrollY > lockY + 1) scrollTo({ top: lockY, behavior: 'instant' });
         im.style.setProperty('--rise', ease(sm(.36, .64, p)).toFixed(3));
         st.style.setProperty('--o1', sm(.6, .72, p)); st.style.setProperty('--o2', sm(.66, .78, p)); st.style.setProperty('--o3', sm(.74, .88, p));
         const by = Math.min(150, H * .19);
