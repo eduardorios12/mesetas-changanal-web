@@ -309,6 +309,9 @@
     const maxD = Math.max(...verts.map(v => v.d));
     const E = [...edges].map(k => { const [a, b] = k.split('-').map(Number); const d = (verts[a].d + verts[b].d) / 2 / maxD; return { a, b, d: d + rnd(-.08, .08) }; });
     verts.forEach(v => v.st = .03 + .16 * v.d / maxD + rnd(0, .04));
+    // al final, las líneas se van de a una como estrellas fugaces (orden al azar)
+    E.map(e => [Math.random(), e]).sort((a, b) => a[0] - b[0]).forEach(([, e], i) => { e.rank = i; e.flip = Math.random() < .5; });
+    let fall = null; const GAP = 130, DUR = 700;
     let stars = [], W = 0, H = 0, dpr = 1, P = 0, on = false;
     function size() {
       dpr = Math.min(2, devicePixelRatio || 1); W = st.clientWidth; H = st.clientHeight;
@@ -340,11 +343,24 @@
       // líneas: crecen del centro hacia afuera
       ctx.lineCap = 'round'; ctx.lineWidth = 1.2 + .4 * (1 - mv);
       ctx.shadowColor = 'rgba(255,190,150,.7)'; ctx.shadowBlur = 6;
+      if (p >= .86 && fall === null) fall = t; else if (p < .8) fall = null;
       for (const e of E) {
         const k = ease(sm(.16 + .2 * e.d, .26 + .2 * e.d, p)); if (k <= 0) continue;
-        const A = pos[e.a], B = pos[e.b];
-        ctx.globalAlpha = (.55 + .2 * Math.sin(ts * .8 + e.d * 6)) * (.85 + .15 * (1 - land));
-        ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(A.x + (B.x - A.x) * k, A.y + (B.y - A.y) * k); ctx.stroke();
+        const A = pos[e.flip ? e.b : e.a], B = pos[e.flip ? e.a : e.b];
+        const base = (.55 + .2 * Math.sin(ts * .8 + e.d * 6)) * (.85 + .15 * (1 - land));
+        const u = fall === null ? -1 : RM ? 2 : (t - fall - e.rank * GAP) / DUR;
+        if (u >= 1) continue;
+        ctx.strokeStyle = '#fff';
+        if (u < 0) { ctx.globalAlpha = base; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(A.x + (B.x - A.x) * k, A.y + (B.y - A.y) * k); ctx.stroke(); continue; }
+        // estrella fugaz: la línea se suelta y sale disparada más allá de su vértice, con estela
+        const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, q = 1 - (1 - u) * (1 - u);
+        const h = L * (1 + 2.2 * q), tl = Math.min(h - 2, L * 2.6 * q);
+        const hx = A.x + ux * h, hy = A.y + uy * h, tx = A.x + ux * tl, ty = A.y + uy * tl;
+        const g = ctx.createLinearGradient(tx, ty, hx, hy); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,1)');
+        ctx.globalAlpha = (1 - u) * Math.min(1, base * 1.6); ctx.strokeStyle = g; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hx, hy, 1.6 * (1 - u) + .4, 0, 6.283); ctx.fill();
+        ctx.lineWidth = 1.2 + .4 * (1 - mv);
       }
       // vértices: estrellas del dibujo (algunas en naranjo de marca)
       ctx.shadowBlur = 10;
