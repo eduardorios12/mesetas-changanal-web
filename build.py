@@ -14,7 +14,7 @@ MAPS = "https://www.google.com/maps?q=-30.2994552,-71.5289356"
 WAZE = "https://waze.com/ul?ll=-30.2994552,-71.5289356&navigate=yes"
 GMAP_EMBED = "https://maps.google.com/maps?q=-30.2994552,-71.5289356&t=k&z=14&output=embed"
 
-NAV = [("/", "Home"), ("/master-plan", "Master Plan"), ("/ecologia-y-paisajismo", "Ecología y Paisajismo"),
+NAV = [("/", "Inicio"), ("/master-plan", "Master Plan"), ("/ecologia-y-paisajismo", "Ecología y Paisajismo"),
        ("/arquitectura", "Arquitectura"), ("/comunidad", "Comunidad"), ("/precio", "Precios"), ("#como-llegar", "Cómo llegar"), ("#contacto", "Contacto")]
 
 def S(t):  # texto propuesto, por confirmar
@@ -89,9 +89,13 @@ def band(img, top, bottom=None):
     b = f'<span class="line"></span><span>{bottom}</span>' if bottom else ""
     return f'<section class="band" style="background-image:url(\'{U}{img}\')"><div class="bandbox"><span>{top}</span>{b}</div></section>'
 
+def crumbs(*items):  # migas de pan: Inicio / ... / página actual
+    parts = ['<a href="/">Inicio</a>'] + [f'<a href="{h}">{t}</a>' if h else f'<span aria-current="page">{t}</span>' for t, h in items]
+    return '<nav class="crumbs" aria-label="Ruta">' + '<i>/</i>'.join(parts) + '</nav>'
+
 def hero(img, h1, lead):
     return f'''<section class="hero" style="background-image:url('{U}{img}')">{HZ}<div class="hero-in">
-<div class="hero-box"><h1>{h1}</h1><p>{lead}</p></div><p class="hero-btns"><a class="btn" href="{COT('hero-' + re.sub('[^a-z]+', '-', h1.lower()))}">Cotizar</a><a class="btn ghost-w" href="#contacto">Escribenos</a></p></div>
+{crumbs((h1, ""))}<div class="hero-box"><h1>{h1}</h1><p>{lead}</p></div><p class="hero-btns"><a class="btn" href="{COT('hero-' + re.sub('[^a-z]+', '-', h1.lower()))}">Cotizar</a><a class="btn ghost-w" href="#contacto">Escribenos</a></p></div>
 <a class="down" href="#main" aria-label="Bajar"><span class="h3d" aria-hidden="true"><i></i><i></i><i></i></span></a></section>'''
 
 HEAD = '''<!doctype html><html lang="es"><head><meta charset="utf-8">
@@ -327,7 +331,7 @@ for slug, thumb in posts:
         body.append(f"<p>{html.escape(l)}</p>")
     galhtml = '<div class="ngal">' + "".join(f'<a href="{U}{g}"><img loading="lazy" src="{U}{g}" alt=""></a>' for g in gal) + '</div>' if gal else ""
     write(f"comunidad/{slug}.html", f"{title} | Mesetas Changanal", "/comunidad",
-          f'<main id="main" class="nota"><div class="wrap narrow"><p class="back"><a href="/comunidad">← Comunidad</a></p><h1>{html.escape(title)}</h1>{sep()}<p class="teaser">{html.escape(teaser)}</p>{"".join(body)}{galhtml}</div></main>')
+          f'<main id="main" class="nota"><div class="wrap narrow">{crumbs(('Comunidad', '/comunidad'), (html.escape(title), ''))}<h1>{html.escape(title)}</h1>{sep()}<p class="teaser">{html.escape(teaser)}</p>{"".join(body)}{galhtml}</div></main>')
     cells.append(hx(U + thumb, html.escape(title), back("", html.escape(teaser), f"/comunidad/{slug}", "Leer nota")))
     grid += f'<a class="post" href="/comunidad/{slug}"><img loading="lazy" src="{U}{thumb}" alt=""><h4>{html.escape(title)}</h4><p>{html.escape(teaser)}</p></a>'
 write("comunidad.html", "Comunidad | Mesetas Changanal", "/comunidad",
@@ -345,7 +349,7 @@ precio_cells = [
 ]
 write("precio.html", "Precios | Mesetas Changanal", "/precio", f'''
 <section class="price-hero" style="--hzy:53%;background-image:url('/img/media/clusters-mar-2400.webp')">{HZ}<div class="hero-in">
-<p class="pre">Etapa 2 · Últimos 5 sitios</p><h1>Desde <b>$58 millones</b></h1>
+{crumbs(('Precios', ''))}<p class="pre">Etapa 2 · Últimos 5 sitios</p><h1>Desde <b>$58 millones</b></h1>
 <p class="lead">Parcelas frente al mar en Playa Grande de Tongoy. Pie de 20% y saldo en cuotas con crédito directo, flexible según cada caso.</p>
 <a class="btn" href="{COT('precio-hero')}">Cotizar mi sitio</a></div><a class="down" href="#main" aria-label="Bajar"><span class="h3d" aria-hidden="true"><i></i><i></i><i></i></span></a></section>
 <main id="main">
