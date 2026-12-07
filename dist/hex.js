@@ -370,19 +370,19 @@
         ctx.lineWidth = 1.2 + .4 * (1 - mv);
       }
       // vértices: estrellas del dibujo (algunas en naranjo de marca)
-      // al terminar las fugaces: los puntos se funden con el cielo (50 %) y titilan de a uno, alternados
+      // al terminar las fugaces: los puntos se funden con el cielo (máximo 50 %) y se apagan hasta 5 % de a uno, alternados
       const fEnd = fall === null ? Infinity : fall + E.length * GAP + DUR;
       const melt = RM ? (fall === null ? 0 : 1) : ease(clamp((t - fEnd) / 1800, 0, 1));
       verts.forEach((v, i) => {
         const P2 = pos[i], tw = .75 + .25 * Math.sin(ts * 1.6 + v.tw);
-        // turno de brillo: cada 0,75 s le toca a otro punto (orden fijo al azar), dura 1,6 s → nunca todos juntos
+        // intermitencia: cada 0,75 s otro punto (orden fijo al azar) baja del 50 % al 5 % y vuelve, en 2,25 s → nunca todos juntos
         let glint = 0;
-        if (melt > 0 && !RM) { const c = ((t - fEnd) / 750 - v.gl + verts.length * 50) % verts.length; if (c < 2.1) glint = Math.sin(Math.PI * c / 2.1) ** 2; }
+        if (melt > 0 && !RM) { const c = ((t - fEnd) / 750 - v.gl + verts.length * 50) % verts.length; if (c < 3) glint = Math.sin(Math.PI * c / 3) ** 2; }
         const a0 = (.6 + .4 * P2.k) * tw;
-        ctx.globalAlpha = a0 + (.5 + .32 * glint - a0) * melt;
-        ctx.shadowBlur = 10 + (3 + 9 * glint - 10) * melt;
+        ctx.globalAlpha = a0 + (.5 - .45 * glint - a0) * melt;
+        ctx.shadowBlur = 10 + (4 * (1 - glint) - 10) * melt;
         ctx.fillStyle = v.o ? '#ff9966' : '#fff'; ctx.shadowColor = v.o ? 'rgba(255,153,102,.9)' : 'rgba(255,255,255,.9)';
-        ctx.beginPath(); ctx.arc(P2.x, P2.y, (1.1 + .9 * P2.k) * (v.o ? 1.25 : 1) * (1 + .25 * glint * melt), 0, 6.283); ctx.fill();
+        ctx.beginPath(); ctx.arc(P2.x, P2.y, (1.1 + .9 * P2.k) * (v.o ? 1.25 : 1) * (1 - .15 * glint * melt), 0, 6.283); ctx.fill();
       });
       ctx.shadowBlur = 0; ctx.globalAlpha = 1;
     }
