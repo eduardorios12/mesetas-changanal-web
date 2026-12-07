@@ -27,6 +27,94 @@
       ],
       "destination": "/agenda-tu-visita",
       "permanent": false
+    },
+    {
+      "source": "/agenda-tu-visita",
+      "has": [
+        {
+          "type": "host",
+          "value": "changanal-rediseno.vercel.app"
+        }
+      ],
+      "destination": "https://mesetas-changanal-web.vercel.app/agenda-tu-visita",
+      "permanent": false
+    },
+    {
+      "source": "/gracias",
+      "has": [
+        {
+          "type": "host",
+          "value": "changanal-rediseno.vercel.app"
+        }
+      ],
+      "destination": "https://mesetas-changanal-web.vercel.app/gracias",
+      "permanent": false
+    },
+    {
+      "source": "/crm",
+      "has": [
+        {
+          "type": "host",
+          "value": "changanal-rediseno.vercel.app"
+        }
+      ],
+      "destination": "https://mesetas-changanal-web.vercel.app/crm",
+      "permanent": false
+    },
+    {
+      "source": "/crm/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "changanal-rediseno.vercel.app"
+        }
+      ],
+      "destination": "https://mesetas-changanal-web.vercel.app/crm/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/brochure/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "changanal-rediseno.vercel.app"
+        }
+      ],
+      "destination": "https://mesetas-changanal-web.vercel.app/brochure/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/api/lead",
+      "has": [
+        {
+          "type": "host",
+          "value": "changanal-rediseno.vercel.app"
+        }
+      ],
+      "destination": "https://mesetas-changanal-web.vercel.app/api/lead",
+      "permanent": false
+    },
+    {
+      "source": "/api/crm",
+      "has": [
+        {
+          "type": "host",
+          "value": "changanal-rediseno.vercel.app"
+        }
+      ],
+      "destination": "https://mesetas-changanal-web.vercel.app/api/crm",
+      "permanent": false
+    },
+    {
+      "source": "/api/brochure",
+      "has": [
+        {
+          "type": "host",
+          "value": "changanal-rediseno.vercel.app"
+        }
+      ],
+      "destination": "https://mesetas-changanal-web.vercel.app/api/brochure",
+      "permanent": false
     }
   ]
 }
