@@ -1,0 +1,13 @@
+{
+  "buildCommand": "",
+  "outputDirectory": "public",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/", "destination": "/agenda-tu-visita", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/api/lead", "destination": "https://mesetas-changanal-web.vercel.app/api/lead" },
+    { "source": "/api/brochure", "destination": "https://mesetas-changanal-web.vercel.app/api/brochure" }
+  ]
+}
