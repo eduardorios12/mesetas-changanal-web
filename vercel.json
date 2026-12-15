@@ -27,6 +27,17 @@
       ],
       "destination": "/agenda-tu-visita",
       "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "agenda-changanal.vercel.app"
+        }
+      ],
+      "destination": "/agenda-tu-visita",
+      "permanent": false
     }
   ]
 }
