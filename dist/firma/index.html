@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Firma de correo · Mesetas Changanal</title><meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f4f4f2;font-family:Lato,Arial,sans-serif;color:#2b2e35}
+.wrap{max-width:760px;margin:0 auto;padding:32px 20px 60px}
+h1{font-weight:300;font-size:28px;margin:0 0 6px}
+.lead{color:#555;margin:0 0 28px;font-size:16px;line-height:1.5}
+.card{background:#fff;border-radius:6px;padding:26px 24px;margin-bottom:26px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.card h2{font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#ff9966;margin:0 0 18px;font-weight:700}
+.firma{padding:18px;border:1px dashed #ddd;border-radius:4px;overflow:auto}
+button{margin-top:18px;background:#ff9966;color:#fff;border:0;border-radius:3px;font:700 15px 'Open Sans',Lato,Arial;padding:14px 26px;cursor:pointer;letter-spacing:.5px}
+button:hover{background:#2b446c}
+.ok{display:none;margin-left:12px;color:#2e8b57;font-weight:700}
+ol{padding-left:20px;line-height:1.7;font-size:15px;color:#444}
+.pasos{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media(max-width:640px){.pasos{grid-template-columns:1fr}}
+.pasos h3{font-size:15px;margin:0 0 4px}
+</style></head><body><div class="wrap">
+<h1>Firma de correo</h1>
+<p class="lead">Aprieta el botón <b>Copiar firma</b> de la versión que quieras y pégala en la configuración de firma de tu correo. Los pasos están más abajo.</p>
+
+<div class="card"><h2>Versión animada</h2>
+<div class="firma" id="f1"><table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-family:Lato,Arial,Helvetica,sans-serif;color:#2b2e35;">
+<tr>
+<td style="padding:0 16px 0 0;vertical-align:middle;"><a href="https://www.changanal.cl" style="text-decoration:none;"><img src="https://agenda-changanal.vercel.app/firma/logo-animado.gif" width="240" height="100" alt="Mesetas Changanal" style="display:block;width:240px;height:100px;border:0;"></a></td>
+<td style="padding:4px 0 4px 16px;border-left:2px solid #ff9966;vertical-align:middle;">
+<div style="font-size:16px;font-weight:bold;line-height:22px;color:#2b2e35;">Mauricio Héctor Vega Barría</div>
+<div style="font-size:12px;line-height:20px;letter-spacing:1.5px;text-transform:uppercase;color:#ff9966;font-weight:bold;">Jefe de Ventas</div>
+<div style="font-size:14px;line-height:22px;padding-top:6px;"><a href="https://wa.me/56923768485" style="color:#2b2e35;text-decoration:none;">+56 9 2376 8485</a></div>
+<div style="font-size:14px;line-height:22px;"><a href="https://www.changanal.cl" style="color:#2b446c;text-decoration:none;">www.changanal.cl</a></div>
+</td></tr></table></div>
+<button onclick="copiar('f1','k1')">Copiar firma</button><span class="ok" id="k1">¡Copiada! Ahora pégala en tu correo.</span>
+</div>
+
+<div class="card"><h2>Versión fija</h2>
+<div class="firma" id="f2"><table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-family:Lato,Arial,Helvetica,sans-serif;color:#2b2e35;">
+<tr>
+<td style="padding:0 16px 0 0;vertical-align:middle;"><a href="https://www.changanal.cl" style="text-decoration:none;"><img src="https://agenda-changanal.vercel.app/firma/logo-fijo.png" width="240" height="100" alt="Mesetas Changanal" style="display:block;width:240px;height:100px;border:0;"></a></td>
+<td style="padding:4px 0 4px 16px;border-left:2px solid #ff9966;vertical-align:middle;">
+<div style="font-size:16px;font-weight:bold;line-height:22px;color:#2b2e35;">Mauricio Héctor Vega Barría</div>
+<div style="font-size:12px;line-height:20px;letter-spacing:1.5px;text-transform:uppercase;color:#ff9966;font-weight:bold;">Jefe de Ventas</div>
+<div style="font-size:14px;line-height:22px;padding-top:6px;"><a href="https://wa.me/56923768485" style="color:#2b2e35;text-decoration:none;">+56 9 2376 8485</a></div>
+<div style="font-size:14px;line-height:22px;"><a href="https://www.changanal.cl" style="color:#2b446c;text-decoration:none;">www.changanal.cl</a></div>
+</td></tr></table></div>
+<button onclick="copiar('f2','k2')">Copiar firma</button><span class="ok" id="k2">¡Copiada! Ahora pégala en tu correo.</span>
+</div>
+
+<div class="card"><h2>Cómo pegarla</h2><div class="pasos">
+<div><h3>Gmail</h3><ol>
+<li>Abre Gmail en el computador.</li>
+<li>Arriba a la derecha, ruedita ⚙ → <b>Ver toda la configuración</b>.</li>
+<li>Baja hasta <b>Firma</b> → <b>Crear</b> → ponle de nombre “Changanal”.</li>
+<li>Haz clic en el cuadro en blanco y pega (Ctrl + V, o ⌘ + V en Mac).</li>
+<li>Más abajo elige esa firma en “Para correos nuevos” y “Para responder”.</li>
+<li>Al final de la página: <b>Guardar cambios</b>.</li></ol></div>
+<div><h3>Outlook</h3><ol>
+<li>Archivo → <b>Opciones</b> → <b>Correo</b> → <b>Firmas</b> (en Outlook web: ⚙ → Cuenta → Firmas).</li>
+<li><b>Nueva</b>, ponle “Changanal”.</li>
+<li>Pega en el cuadro grande (Ctrl + V).</li>
+<li>Elígela para mensajes nuevos y respuestas, y <b>Aceptar</b> / <b>Guardar</b>.</li></ol>
+<p style="font-size:13px;color:#777">En Outlook de escritorio a veces el logo no se mueve: ahí se verá fijo, que también está bien.</p></div>
+</div></div>
+</div>
+<script>
+async function copiar(id,ok){
+  const el=document.getElementById(id), html=el.innerHTML.trim(), txt=el.innerText;
+  try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([txt],{type:'text/plain'})})]);}
+  catch(e){const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy');s.removeAllRanges();}
+  const k=document.getElementById(ok);k.style.display='inline';setTimeout(()=>k.style.display='none',4000);
+}
+</script></body></html>
