@@ -1,10 +1,17 @@
 // /api/crm?a=...: API del CRM. Todo requiere sesión salvo setup_status, setup y login.
-import { ETAPAS, ETAPA_N, CANALES, LABEL, lbl, json, body, clean, qp, score, normTel, normMail, rid, today, addDays, INTEG, sendEmail, sendBrochure } from './_lib.js';
+import { ETAPAS, ETAPA_N, CANALES, LABEL, lbl, json, body, clean, qp, score, normTel, normMail, rid, today, addDays, INTEG, sendEmail, sendBrochure, brochureKey, ufHoy, aplicarUf } from './_lib.js';
 import { load, tx, NOWRITE, ROLES, can, perms, canSee, canEdit, pubUser, hashPw, checkPw, checkMaster, sessionCookie, LOGOUT, sessionUser, hist, setEtapa, upsertLead, fixLead, userName } from './_db.js';
-import { fire, tick, runFx, applyFxLog, TRIGGERS, ACCIONES, vars, render } from './_auto.js';
+import { fire, tick, runFx, applyFxLog, TRIGGERS, ACCIONES, CONDICIONES, vars, render } from './_auto.js';
 import { priorities, pautaDia, consejo, aiOn, MODEL } from './_coach.js';
+import { PROYECTO, PANTALLA, CAL } from './_proyecto.js';
+import { planillaScript } from './_planilla.js';
+import { contarPendientes } from './_entradas.js';
+import { reintentarPendientes } from './lead.js';
+import { correoCliente, firmaHtml, firmaTexto } from './_firma.js';
+import { llavePublica, guardarSub, borrarSub, misDispositivos, pushPrueba } from './_push.js';
+import { upsert as mktUpsert, borrar as mktBorrar, pull as mktPull, applyPull as mktApply, realtimeGA4, CONECTORES, TIPOS as MKT_TIPOS } from './_marketing.js';
 
-const LEAD_CAMPOS = ['visita_fecha', 'visita_hora', 'sitio', 'valor', 'motivo_perdida', 'nombre', 'telefono', 'email', 'rut', 'canal', 'campana', 'uso', 'plazo', 'pago', 'presupuesto', 'visita', 'comuna'];
+const LEAD_CAMPOS = ['visita_fecha', 'visita_hora', 'sitio', 'valor', 'motivo_perdida', 'nombre', 'telefono', 'email', 'rut', 'canal', 'campana', 'comuna', ...CAL];
 const ETQ = { visita_fecha: 'Fecha de visita', visita_hora: 'Hora de visita', sitio: 'Sitio de interés', valor: 'Valor', motivo_perdida: 'Motivo de pérdida', nombre: 'Nombre', telefono: 'Teléfono', email: 'Email', rut: 'RUT', canal: 'Canal', campana: 'Campaña', comuna: 'Comuna' };
 const QEST = ['borrador', 'por_aprobar', 'enviada', 'vista', 'aceptada', 'rechazada', 'vencida', 'anulada'];
 class E extends Error { constructor(code, msg) { super(msg); this.code = code; } }
@@ -45,6 +52,41 @@ export default async function handler(req, res) {
       return json(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(u) });
     }
     if (a === 'logout') return json(res, 200, { ok: true }, { 'Set-Cookie': LOGOUT });
+    // Mudanza: carga el respaldo completo del CRM anterior (usuarios, leads, notas, cotizaciones, configuración).
+    // Pide la clave maestra (CRM_PASSWORD) y solo corre en un CRM sin leads, para no pisar datos por error.
+    if (a === 'restaurar' && req.method === 'POST') {
+      const d = await body(req);
+      if (!checkMaster(d.master)) { await sleep(800); return json(res, 401, { ok: false, error: 'La clave maestra no coincide' }); }
+      const src = d.db;
+      if (!src || typeof src !== 'object' || !Array.isArray(src.users) || !Array.isArray(src.leads) || !src.config) return json(res, 400, { ok: false, error: 'El archivo no es un respaldo del CRM' });
+      // Dos formatos: el respaldo completo (a=respaldo, trae meta y contraseñas) o la «foto» que ve un admin en
+      // /api/crm?a=boot (todo menos las contraseñas). Con la foto, quien carga queda como admin con la contraseña que
+      // escribe en el formulario; al resto del equipo el admin les pone contraseña nueva en Usuarios.
+      const foto = !src.meta && !!src.me;
+      if (foto && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email || '') || String(d.password || '').length < 8)) return json(res, 400, { ok: false, error: 'Completa tu email y una contraseña nueva de al menos 8 caracteres' });
+      const r = await tx(db => {
+        if (db.leads.length && !d.forzar) throw new E(409, 'Este CRM ya tiene leads: no se carga encima');
+        if (foto) {
+          const now = new Date().toISOString();
+          db.users = src.users.map(u => ({ id: u.id, nombre: u.nombre, email: normMail(u.email), rol: u.rol, telefono: u.telefono || '', activo: u.activo !== false, creado: u.creado || now, ...(u.ultimo ? { ultimo: u.ultimo } : {}) }));
+          let adm = db.users.find(u => u.email === normMail(d.email));
+          if (!adm) { adm = { id: 'u' + rid(4), nombre: clean(d.nombre, 60) || 'Administrador', email: normMail(d.email), rol: 'admin', telefono: clean(d.telefono, 20), activo: true, creado: now }; db.users.push(adm); }
+          adm.rol = 'admin'; adm.activo = true; Object.assign(adm, hashPw(d.password));
+          db.config = structuredClone(src.config); db.leads = structuredClone(src.leads); db.quotes = structuredClone(src.quotes || []);
+          if (src.marketing) { const { conectores, ...m } = src.marketing; db.marketing = structuredClone(m); }
+          const nums = db.quotes.map(q => Number(String(q.num || '').split('-').pop()) || 0);
+          db.seq = { ...(db.seq || {}), cot: Math.max(0, ...nums) };
+          db.meta.migrados = db.leads.length;
+        } else {
+          Object.keys(db).forEach(k => delete db[k]);
+          Object.assign(db, structuredClone(src));
+        }
+        db.push = []; // los avisos se vuelven a activar en la dirección nueva
+        db.meta = { ...(db.meta || {}), restaurado: new Date().toISOString(), restaurado_de: foto ? 'foto' : 'respaldo' };
+        return { usuarios: db.users.length, leads: db.leads.length, cotizaciones: (db.quotes || []).length, foto };
+      });
+      return json(res, 200, { ok: true, ...r });
+    }
 
     let db = await load();
     const me = sessionUser(req, db);
@@ -57,21 +99,41 @@ export default async function handler(req, res) {
         await commit((d, push) => { const r = tick(d); push(r.fx); return true; }).catch(e => console.error('TICK', e.message));
         db = await load();
       }
+      if (db.config.pago.ufAuto !== false && db.config.pago.uf_fecha !== today() && db.meta.uf_intento !== today()) {
+        const u = await ufHoy();
+        await tx(d => { d.meta.uf_intento = today(); aplicarUf(d, u); return true; }).catch(e => console.error('UF', e.message));
+        db = await load();
+      }
       if (since && since === db.meta.version) return json(res, 200, { ok: true, same: true, version: db.meta.version });
-      return json(res, 200, bootData(db, me));
+      return json(res, 200, { ...bootData(db, me), entradas_pendientes: can(me, 'config') ? await contarPendientes() : null });
     }
     if (a === 'csv') {
       if (!can(me, 'exportar')) deny();
       const ls = db.leads.filter(l => canSee(me, l));
-      const cols = ['id', 'creado', 'canal', 'campana', 'etapa', 'temperatura', 'puntaje', 'nombre', 'telefono', 'email', 'rut', 'responsable', 'uso', 'plazo', 'pago', 'presupuesto', 'visita', 'visita_fecha', 'visita_hora', 'sitio', 'valor', 'primer_contacto', 'motivo_perdida', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ultima_nota'];
+      const cols = ['id', 'creado', 'canal', 'campana', 'etapa', 'temperatura', 'puntaje', 'nombre', 'telefono', 'email', 'rut', 'comuna', 'responsable', ...CAL, 'visita_fecha', 'visita_hora', 'sitio', 'valor', 'primer_contacto', 'motivo_perdida', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ultima_nota'];
       const esc = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
       const rows = ls.map(l => cols.map(c => esc(
         c.startsWith('utm_') ? l.origen?.[c] : c === 'ultima_nota' ? l.notas?.at(-1)?.txt : c === 'responsable' ? userName(db, l.responsable_id) : c === 'canal' ? CANALES[l.canal] : c === 'etapa' ? ETAPA_N[l.etapa] : LABEL[c] ? lbl(c, l[c]) : l[c])).join(';'));
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="leads-changanal-${today()}.csv"`);
+      res.setHeader('Content-Disposition', `attachment; filename="leads-${PROYECTO.corto.toLowerCase()}-${today()}.csv"`);
       res.setHeader('Cache-Control', 'no-store');
       return res.end('﻿' + cols.join(';') + '\n' + rows.join('\n'));
     }
+    // Respaldo completo (todo el CRM en un archivo) para mudarlo a otra cuenta. Solo administradores.
+    if (a === 'respaldo') {
+      if (me.rol !== 'admin') deny();
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="respaldo-crm-${PROYECTO.corto.toLowerCase()}-${today()}.json"`);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.end(JSON.stringify(db));
+    }
+    if (a === 'mkt_realtime') {
+      if (!can(me, 'reportes')) deny();
+      try { return json(res, 200, { ok: true, ...(await realtimeGA4()) }); }
+      catch (e) { console.error('GA4RT', e.message); return json(res, 200, { ok: false, error: String(e.message).slice(0, 200) }); }
+    }
+    // Avisos push: la llave pública y los dispositivos de este usuario.
+    if (a === 'push_info') return json(res, 200, { ok: true, key: await llavePublica(db), dispositivos: misDispositivos(db, me) });
     if (req.method !== 'POST') return json(res, 405, { ok: false });
     const d = await body(req);
 
@@ -107,7 +169,7 @@ export default async function handler(req, res) {
           if (ETQ[k]) hist(l, 'cambio', `${ETQ[k]}: ${v || '—'}`, me.nombre);
           l[k] = v;
         }
-        if (['uso', 'plazo', 'pago', 'presupuesto', 'visita'].some(k => k in p)) Object.assign(l, score(l));
+        if (CAL.some(k => k in p)) Object.assign(l, score(l));
         if ('tags' in p) l.tags = (Array.isArray(p.tags) ? p.tags : String(p.tags).split(',')).map(t => clean(t, 30)).filter(Boolean).slice(0, 12);
         if ('responsable_id' in p && p.responsable_id !== l.responsable_id) {
           if (!can(me, 'asignar')) deny('No puedes reasignar leads');
@@ -130,6 +192,7 @@ export default async function handler(req, res) {
           firstContact(l, me);
           if (l.etapa === 'nuevo') { setEtapa(l, 'contactado', me.nombre); push(fire(db, l, 'etapa')); }
           if (tipo === 'visita' && ['nuevo', 'contactado', 'visita_agendada'].includes(l.etapa)) { setEtapa(l, 'visito', me.nombre); push(fire(db, l, 'etapa')); }
+          if (tipo === 'llamada' && !/no contest|no le interesa|buz[oó]n/i.test(d.actividad.resultado || '')) push(fire(db, l, 'llamada_hecha'));
         }
         if (d.tarea) {
           const t = d.tarea; if (!clean(t.txt)) throw new E(400, 'Describe la tarea');
@@ -141,12 +204,13 @@ export default async function handler(req, res) {
             t.hecha = true; t.hecha_t = now; t.hecha_por = me.id;
             if (d.tarea_nota) t.nota = clean(d.tarea_nota, 300);
             hist(l, t.tipo === 'whatsapp' ? 'whatsapp' : 'tarea', `${t.tipo === 'whatsapp' ? 'WhatsApp enviado' : 'Tarea hecha'}: ${t.txt}${t.atrasos ? ` (con ${t.atrasos} d de atraso)` : ''}${t.nota ? ' · ' + t.nota : ''}`, me.nombre);
+            if (t.plant) l.historial.at(-1).plant = t.plant; if (t.bro) l.historial.at(-1).bro = true;
             if (['whatsapp', 'llamar', 'email'].includes(t.tipo)) { firstContact(l, me); if (l.etapa === 'nuevo') { setEtapa(l, 'contactado', me.nombre); push(fire(db, l, 'etapa')); } }
           }
         }
         if (d.tarea_del) l.tareas = l.tareas.filter(x => x.id !== d.tarea_del || x.hecha);
         if (d.nota) { const n = { t: now, txt: clean(d.nota, 2000), autor: me.nombre }; l.notas.push(n); hist(l, 'nota', n.txt, me.nombre); }
-        if (d.evento) { hist(l, clean(d.evento.tipo, 20), clean(d.evento.txt, 300), me.nombre); if (['whatsapp', 'llamada', 'email'].includes(d.evento.tipo)) { firstContact(l, me); if (l.etapa === 'nuevo') { setEtapa(l, 'contactado', me.nombre); push(fire(db, l, 'etapa')); } } }
+        if (d.evento) { hist(l, clean(d.evento.tipo, 20), clean(d.evento.txt, 300), me.nombre); if (d.evento.plantilla) l.historial.at(-1).plant = clean(d.evento.plantilla, 40); if (['whatsapp', 'llamada', 'email'].includes(d.evento.tipo)) { firstContact(l, me); if (l.etapa === 'nuevo') { setEtapa(l, 'contactado', me.nombre); push(fire(db, l, 'etapa')); } } }
         l.actualizado = now;
         return { lead: l };
       });
@@ -196,7 +260,7 @@ export default async function handler(req, res) {
       const l = db.leads.find(x => x.id === d.id); if (!l || !canEdit(me, l)) deny();
       const r = await sendBrochure(l);
       if (r === 'off') return json(res, 200, { ok: false, error: 'La API de WhatsApp Business todavía no está configurada' });
-      const out = await tx(db => { const x = db.leads.find(y => y.id === d.id); hist(x, 'whatsapp', 'Brochure enviado por WhatsApp (API)', me.nombre); firstContact(x, me); return { lead: x }; });
+      const out = await tx(db => { const x = db.leads.find(y => y.id === d.id); hist(x, 'whatsapp', 'Brochure enviado por WhatsApp (API)', me.nombre); x.historial.at(-1).bro = true; firstContact(x, me); return { lead: x }; });
       return json(res, 200, { ok: true, ...out });
     }
 
@@ -208,24 +272,26 @@ export default async function handler(req, res) {
         const s = db.config.sitios.find(x => x.id === d.sitio_id); if (!s) throw new E(400, 'Elige un sitio');
         const P = db.config.pago, c = d.cond || {};
         const num = v => (v === '' || v == null || isNaN(+v) ? undefined : +v);
-        const cond = Object.fromEntries(Object.keys(P).filter(k => k !== 'dctoMaxVendedor').map(k => [k, k === 'borrador' ? (c.borrador ?? P.borrador) : (num(c[k]) ?? P[k])]));
+        const cond = Object.fromEntries(Object.keys(P).filter(k => !['dctoMaxVendedor', 'dctoTope'].includes(k)).map(k => [k, k === 'borrador' ? (c.borrador ?? P.borrador) : (num(c[k]) ?? P[k])]));
+        cond.forma = ['contado', 'directo', 'hipotecario'].includes(c.forma) ? c.forma : ''; // forma de pago elegida en el cotizador ('' = muestra las tres)
         const precio = num(d.precio_uf) ?? s.uf;
         const cli = d.cliente || {};
         const now = new Date().toISOString(), fecha = clean(d.fecha, 10) || today();
         let q = d.id && db.quotes.find(x => x.id === d.id);
         if (q && !['borrador', 'por_aprobar'].includes(q.estado)) throw new E(400, 'Esta cotización ya se envió. Crea una nueva versión.');
-        const necesitaOk = (cond.dcto > P.dctoMaxVendedor || precio < s.uf) && !can(me, 'aprobar');
+        const max = +P.dctoMaxVendedor || 0, dLista = s.uf ? (1 - precio / s.uf) * 100 : 0; // descuento sobre lista, en %
+        const necesitaOk = (cond.dcto > max + 1e-9 || dLista > max + 0.01) && !can(me, 'aprobar');
         const v = db.users.find(u => u.id === l.responsable_id) || me;
         const data = {
           lead_id: l.id, sitio_id: s.id, sitio: { ...s }, precio_uf: precio, cond, fecha, vence: addDays(fecha, cond.validez),
           cliente: { nombre: clean(cli.nombre, 60), apellido: clean(cli.apellido, 60), rut: clean(cli.rut, 14), tel: clean(cli.tel, 20), mail: normMail(cli.mail) },
-          ejecutivo: { nombre: clean(d.ejecutivo?.nombre, 60) || v.nombre, wa: clean(d.ejecutivo?.wa, 20) || v.telefono || db.config.empresa.wa, mail: clean(d.ejecutivo?.mail, 80) || db.config.empresa.email },
+          ejecutivo: { nombre: clean(d.ejecutivo?.nombre, 60) || db.config.empresa.ejecutivo || v.nombre, wa: clean(d.ejecutivo?.wa, 20) || (db.config.empresa.ejecutivo ? db.config.empresa.wa : v.telefono) || db.config.empresa.wa, mail: clean(d.ejecutivo?.mail, 80) || db.config.empresa.email },
           notas: clean(d.notas, 600), estado: necesitaOk ? 'por_aprobar' : 'borrador',
         };
         if (q) { Object.assign(q, data); q.historial.push({ t: now, txt: `Editada por ${me.nombre}` }); }
         else {
           const y = fecha.slice(0, 4); db.seq.cot = (db.seq.cot || 0) + 1; db.seq.anio = y;
-          q = { id: 'q' + rid(5), num: `MC-${y}-${String(db.seq.cot).padStart(3, '0')}`, token: rid(12), creado: now, autor_id: me.id, vistas: [], historial: [{ t: now, txt: `Creada por ${me.nombre}` }], ...data };
+          q = { id: 'q' + rid(5), num: `${PROYECTO.prefijoCot || 'COT'}-${y}-${String(db.seq.cot).padStart(3, '0')}`, token: rid(12), creado: now, autor_id: me.id, vistas: [], historial: [{ t: now, txt: `Creada por ${me.nombre}` }], ...data };
           db.quotes.push(q);
           hist(l, 'cotizacion', `Cotización ${q.num} · sitio ${s.id} · UF ${precio}${necesitaOk ? ' (espera aprobación)' : ''}`, me.nombre);
         }
@@ -254,7 +320,7 @@ export default async function handler(req, res) {
           if (d.via === 'email') {
             if (!q.cliente.mail && !l.email) throw new E(400, 'El cliente no tiene email');
             const v = vars(db, l, { quote: q }); const p = db.config.plantillas.find(x => x.id === 'em_cotizacion');
-            push([{ kind: 'email', lead: l.id, to: q.cliente.mail || l.email, subject: render(p?.asunto, v), text: render(p?.texto, v), label: 'Cotización ' + q.num, replyTo: me.email }]);
+            push([{ kind: 'email', lead: l.id, to: q.cliente.mail || l.email, subject: render(p?.asunto, v), ...correoCliente(render(p?.texto, v), { brochure: v.brochure, empresa: db.config.empresa }), label: 'Cotización ' + q.num, replyTo: me.email }]);
           }
         } else {
           q.estado = e; q.historial.push({ t: now, txt: `${e[0].toUpperCase() + e.slice(1)} (${me.nombre})` });
@@ -265,6 +331,34 @@ export default async function handler(req, res) {
         }
         return { quote: q, lead: l };
       });
+      return json(res, 200, { ok: true, ...r });
+    }
+
+    // ---------- planilla de Meta → CRM: script listo para pegar, con clave propia ----------
+    if (a === 'planilla_script') {
+      if (!can(me, 'config')) deny();
+      const clave = await tx(db => { db.secretos = db.secretos || {}; if (!db.secretos.planilla || d.nueva) db.secretos.planilla = 'pl_' + rid(16); return db.secretos.planilla; });
+      const url = (process.env.PUBLIC_URL || ('https://' + req.headers.host)).replace(/\/+$/, '');
+      return json(res, 200, { ok: true, script: planillaScript(url, clave), nueva: !!d.nueva });
+    }
+
+    // ---------- análisis de marketing ----------
+    if (a === 'mkt_import') {
+      if (!can(me, 'campanas')) deny();
+      if (!MKT_TIPOS[d.tipo]) return json(res, 400, { ok: false, error: 'Tipo de dato no válido' });
+      const r = await tx(db => ({ ...mktUpsert(db, d.tipo, d.rows, d.fuente === 'csv' ? 'csv' : 'manual', !!d.reemplazar), marketing: db.marketing }));
+      return json(res, 200, { ok: true, ...r });
+    }
+    if (a === 'mkt_delete') {
+      if (!can(me, 'campanas')) deny();
+      const r = await tx(db => ({ n: mktBorrar(db, d.tipo, d.keys, d.todo === true), marketing: db.marketing }));
+      return json(res, 200, { ok: true, ...r });
+    }
+    if (a === 'mkt_sync') {
+      if (!can(me, 'campanas')) deny();
+      const p = await mktPull();
+      if (!p.length) return json(res, 200, { ok: false, error: 'No hay conectores configurados todavía' });
+      const r = await tx(db => ({ res: mktApply(db, p), marketing: db.marketing }));
       return json(res, 200, { ok: true, ...r });
     }
 
@@ -319,12 +413,12 @@ export default async function handler(req, res) {
       const r = await tx(db => {
         const c = db.config;
         if (d.key === 'sitios') c.sitios = (v || []).map(s => ({ id: clean(s.id, 12), sector: clean(s.sector, 30), m2: +s.m2 || 0, uf: +s.uf || 0, plano: clean(s.plano, 8), x: +s.x || 50, y: +s.y || 50, estado: ['disponible', 'reservado', 'vendido', 'bloqueado'].includes(s.estado) ? s.estado : 'disponible', ...(s.lead_id ? { lead_id: clean(s.lead_id, 40) } : {}) })).filter(s => s.id);
-        if (d.key === 'pago') Object.keys(c.pago).forEach(k => { if (k in (v || {})) c.pago[k] = k === 'borrador' ? !!v[k] : (+v[k] || 0); });
-        if (d.key === 'plantillas') c.plantillas = (v || []).map(p => ({ id: clean(p.id, 30) || 'p' + rid(3), canal: p.canal === 'email' ? 'email' : 'whatsapp', nombre: clean(p.nombre, 60), asunto: clean(p.asunto, 120), texto: String(p.texto || '').slice(0, 2000), meta: clean(p.meta, 60) })).filter(p => p.nombre);
-        if (d.key === 'automatizaciones') c.automatizaciones = (v || []).map(r => ({ id: clean(r.id, 30) || 'a' + rid(3), nombre: clean(r.nombre, 80), activa: !!r.activa, trigger: TRIGGERS[r.trigger] ? r.trigger : 'lead_nuevo', etapa: ETAPAS.includes(r.etapa) ? r.etapa : undefined, dias: r.dias === 0 || r.dias === '0' ? 0 : (+r.dias || undefined), etapas: (r.etapas || []).filter(e => ETAPAS.includes(e)), detener: !!r.detener, filtro: { canal: (r.filtro?.canal || []).filter(x => CANALES[x]), temperatura: (r.filtro?.temperatura || []).filter(x => ['caliente', 'tibio', 'frio'].includes(x)) }, pasos: (r.pasos || []).slice(0, 10).map(p => ({ espera: Math.max(0, +p.espera || 0), accion: ACCIONES[p.accion] ? p.accion : 'tarea', plantilla: clean(p.plantilla, 30), txt: clean(p.txt, 200), tipo: clean(p.tipo, 20), etapa: ETAPAS.includes(p.etapa) ? p.etapa : undefined })) })).filter(r => r.nombre);
+        if (d.key === 'pago') Array.from(new Set(Object.keys(c.pago).concat(['dctoTope']))).forEach(k => { if (!(k in (v || {})) || ['uf_fecha', 'uf_fuente'].includes(k)) return; c.pago[k] = ['borrador', 'ufAuto'].includes(k) ? !!v[k] : (+v[k] || 0); });
+        if (d.key === 'plantillas') { const prev = Object.fromEntries((c.plantillas || []).map(x => [x.id, x])); c.plantillas = (v || []).map(p => ({ id: clean(p.id, 30) || 'p' + rid(3), canal: p.canal === 'email' ? 'email' : 'whatsapp', nombre: clean(p.nombre, 60), asunto: clean(p.asunto, 120), texto: String(p.texto || '').slice(0, 2000), meta: clean(p.meta, 60), sinBrochure: String(p.sinBrochure ?? prev[p.id]?.sinBrochure ?? '').slice(0, 2000) || undefined, grupo: clean(p.grupo ?? prev[p.id]?.grupo, 20) || undefined })).filter(p => p.nombre); }
+        if (d.key === 'automatizaciones') c.automatizaciones = (v || []).map(r => ({ id: clean(r.id, 30) || 'a' + rid(3), nombre: clean(r.nombre, 80), activa: !!r.activa, trigger: TRIGGERS[r.trigger] ? r.trigger : 'lead_nuevo', etapa: ETAPAS.includes(r.etapa) ? r.etapa : undefined, dias: r.dias === 0 || r.dias === '0' ? 0 : (+r.dias || undefined), etapas: (r.etapas || []).filter(e => ETAPAS.includes(e)), detener: !!r.detener, filtro: { canal: (r.filtro?.canal || []).filter(x => CANALES[x]), temperatura: (r.filtro?.temperatura || []).filter(x => ['caliente', 'tibio', 'frio'].includes(x)) }, pasos: (r.pasos || []).slice(0, 10).map(p => ({ espera: Math.max(0, +p.espera || 0), accion: ACCIONES[p.accion] ? p.accion : 'tarea', plantilla: clean(p.plantilla, 30), txt: clean(p.txt, 200), tipo: clean(p.tipo, 20), etapa: ETAPAS.includes(p.etapa) ? p.etapa : undefined, si: CONDICIONES[p.si] ? p.si : undefined })) })).filter(r => r.nombre);
         if (d.key === 'campanas') c.campanas = (v || []).map(x => ({ id: clean(x.id, 30) || 'c' + rid(3), nombre: clean(x.nombre, 80), canal: CANALES[x.canal] ? x.canal : 'meta', utm: clean(x.utm, 80), inicio: clean(x.inicio, 10), fin: clean(x.fin, 10), inversion: +x.inversion || 0, notas: clean(x.notas, 300) })).filter(x => x.nombre);
         if (d.key === 'asignacion') c.asignacion = { ...c.asignacion, roles: (v?.roles || []).filter(r => ROLES[r]) };
-        if (d.key === 'empresa') c.empresa = { email: clean(v?.email, 80), wa: clean(v?.wa, 20), ejecutivo: clean(v?.ejecutivo, 60) };
+        if (d.key === 'empresa') c.empresa = { email: clean(v?.email, 80), wa: clean(v?.wa, 20), ejecutivo: clean(v?.ejecutivo, 60), cargo: clean(v?.cargo, 60) };
         if (d.key === 'autor') c.autor = { nombre: clean(v?.nombre, 60), lema: clean(v?.lema, 80), instagram: clean(String(v?.instagram || '').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/[@\/\s]/g, ''), 40) };
         if (d.key === 'coach') c.coach_notas = String(v || '').slice(0, 6000);
         if (d.key === 'motivos') c.motivos = (v || []).map(x => clean(x, 60)).filter(Boolean);
@@ -337,9 +431,37 @@ export default async function handler(req, res) {
       const r = await commit((db, push) => { const t = tick(db); push(t.fx); return { cambios: t.cambios, envios: t.fx.length }; });
       return json(res, 200, { ok: true, ...r });
     }
+    // ---------- avisos push en este dispositivo (cada usuario activa los suyos) ----------
+    if (a === 'push_sub') {
+      try { await tx(x => { guardarSub(x, me, d.sub, d.disp); return true; }); } catch (e) { return json(res, 400, { ok: false, error: e.message }); }
+      db = await load(); return json(res, 200, { ok: true, dispositivos: misDispositivos(db, me) });
+    }
+    if (a === 'push_unsub') {
+      await tx(x => { borrarSub(x, me, d.endpoint); return true; });
+      db = await load(); return json(res, 200, { ok: true, dispositivos: misDispositivos(db, me) });
+    }
+    if (a === 'push_test') {
+      const r = await pushPrueba(db, me);
+      return json(res, 200, { ok: r.enviados > 0, ...r, error: r.enviados ? '' : 'No hay dispositivos con avisos activos' });
+    }
+    if (a === 'entradas_reintentar') {
+      if (!can(me, 'config')) deny();
+      const r = await reintentarPendientes(100);
+      return json(res, 200, { ok: true, ...r, pendientes: await contarPendientes() });
+    }
+    if (a === 'firma') return json(res, 200, { ok: true, html: firmaHtml(db.config.empresa), text: firmaTexto(db.config.empresa) });
+    if (a === 'correo_muestra') {
+      const p = db.config.plantillas.find(x => x.id === 'em_bienvenida') || db.config.plantillas.find(x => x.canal === 'email');
+      const v = vars(db, { id: 'sin-guardar', nombre: 'Cliente', responsable_id: me.id });
+      return json(res, 200, { ok: true, asunto: render(p?.asunto, v), ...correoCliente(render(p?.texto, v), { brochure: v.brochure, empresa: db.config.empresa }) });
+    }
     if (a === 'test_email') {
       if (!can(me, 'config')) deny();
-      const r = await sendEmail({ to: me.email, subject: 'Prueba del CRM Changanal', text: 'Si lees esto, los correos del CRM funcionan.' });
+      // Muestra de un correo a cliente (bienvenida con brochure en PDF y firma), con datos de ejemplo.
+      const p = db.config.plantillas.find(x => x.id === 'em_bienvenida') || db.config.plantillas.find(x => x.canal === 'email');
+      const ej = { id: 'sin-guardar', nombre: (me.nombre || 'Cliente') + ' (prueba)', responsable_id: me.id };
+      const v = vars(db, ej), c = correoCliente(render(p?.texto || 'Si lees esto, los correos del CRM funcionan.', v), { brochure: v.brochure, empresa: db.config.empresa });
+      const r = await sendEmail({ to: me.email, subject: `Prueba del CRM ${PROYECTO.corto}: ${render(p?.asunto || 'correo a cliente', v)}`, ...c });
       return json(res, 200, { ok: r === 'ok', error: r === 'off' ? 'Falta RESEND_API_KEY en Vercel' : '' });
     }
     return json(res, 400, { ok: false, error: 'accion' });
@@ -364,8 +486,10 @@ function bootData(db, me) {
   const ids = new Set(leads.map(l => l.id));
   return {
     ok: true, version: db.meta.version, me: { ...pubUser(me), perms: perms(me) },
-    roles: ROLES, users: db.users.map(pubUser), etapas: ETAPAS, etapa_n: ETAPA_N, canales: CANALES, labels: LABEL, triggers: TRIGGERS, acciones: ACCIONES,
-    config: db.config, leads, quotes: db.quotes.filter(q => ids.has(q.lead_id)), integraciones: { ...INTEG(), ia: aiOn() }, ultimo_tick: db.meta.ultimo_tick, migrados: db.meta.migrados,
+    roles: ROLES, users: db.users.map(pubUser), etapas: ETAPAS, etapa_n: ETAPA_N, canales: CANALES, labels: LABEL, proyecto: PANTALLA, triggers: TRIGGERS, acciones: ACCIONES, condiciones: CONDICIONES,
+    config: db.config, leads, quotes: db.quotes.filter(q => ids.has(q.lead_id)), integraciones: { ...INTEG(), ia: aiOn() }, ultimo_tick: db.meta.ultimo_tick, planilla_ultimo: db.meta.planilla_ultimo || null, web_ultimo: db.meta.web_ultimo || null, migrados: db.meta.migrados,
     prioridad: priorities(db, leads), pauta: (db.coach || {})[me.id] || null, modelo: MODEL,
+    brk: Object.fromEntries(leads.map(l => [l.id, brochureKey(l.id)])), // link al brochure personal de cada lead
+    marketing: can(me, 'reportes') ? { ...db.marketing, conectores: CONECTORES() } : null,
   };
 }

@@ -66,6 +66,20 @@ function fromQuery(req) {
     conoce_tongoy: pick('conoce_tongoy', qp(req, 'ct')), conoce_changanal: pick('conoce_changanal', qp(req, 'cc')), id: '',
   };
 }
+async function marcarVista(id) {
+  const { tx, hist } = await import('./_db.js');
+  let lead = null;
+  await tx(db => {
+    const l = db.leads.find(x => x.id === id); if (!l) return true;
+    const last = (l.historial || []).filter(h => h.tipo === 'brochure_vista').at(-1);
+    if (last && Date.now() - new Date(last.t) < 6 * 36e5) return true; // una vez cada 6 horas basta
+    hist(l, 'brochure_vista', 'El cliente abrió su brochure personal');
+    l.brochure_vistas = (l.brochure_vistas || 0) + 1;
+    lead = l;
+    return true;
+  });
+  if (lead) { const { pushSenal } = await import('./_push.js'); await pushSenal(lead, '📖 ' + (lead.nombre || 'Un cliente') + ' abrió su brochure', 'Está mirando Changanal ahora: buen momento para escribirle.'); }
+}
 async function fromCrm(id, k) {
   if (!/^[a-z0-9-]{6,40}$/i.test(id || '') || !k || k.length !== 16 || !crypto.timingSafeEqual(Buffer.from(k), Buffer.from(brochureKey(id)))) return null;
   const { load } = await import('./_db.js');
@@ -224,6 +238,8 @@ export default async function handler(req, res) {
     res.setHeader('Content-Disposition', `${qp(req, 'ver') ? 'inline' : 'attachment'}; filename="Mesetas-Changanal-${nom || 'brochure'}.pdf"`);
     res.setHeader('Cache-Control', 'private, max-age=3600');
     res.end(Buffer.from(pdf));
+    // Punto de contacto: el cliente abrió su brochure personal (no cuenta los robots que arman la vista previa del link).
+    if (id && !/bot|crawl|preview|facebookexternalhit|whatsapp|slack|telegram/i.test(req.headers['user-agent'] || '')) await marcarVista(id).catch(e => console.error('BROCHURE_VISTA', e.message));
     console.log('BROCHURE', id ? 'crm ' + id : 'web', l.uso || '-', l.pago || '-');
   } catch (e) {
     console.error('BROCHURE_ERROR', e.message);
