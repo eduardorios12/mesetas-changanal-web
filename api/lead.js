@@ -1,6 +1,7 @@
 // POST /api/lead: formulario de la landing (canal web).
 // POST /api/lead?fuente=externo con cabecera x-api-key = INGEST_KEY: entrada genérica para Zapier, Make, portales, etc.
 //   Cuerpo: { nombre, telefono, email, canal?, campana?, mensaje?, respuestas?: { pregunta: respuesta }, utm_source?, ... }
+//   También acepta el lead tal como lo entrega Meta (field_data) o Make/Zapier («Full Name», «Phone Number», preguntas): ver normalizarExterno().
 //   La planilla de Meta (docs/apps-script-meta-a-crm.js) usa esta entrada con canal 'meta'.
 import crypto from 'node:crypto';
 import { json, body, clean, qp, LABEL, CANALES, toSheets, toChat, chatLead, sendEmail, resumen, normTel, brochureUrl } from './_lib.js';
@@ -55,7 +56,46 @@ export default async function handler(req, res) {
 }
 
 // Procesa un lead (del sitio o externo). Devuelve { status, body, guardado, error }. No lanza errores.
+// Campos que no son respuestas del formulario (datos de contacto, origen o metadatos de Meta/Make/Zapier).
+const NO_RESP = new Set(['nombre', 'telefono', 'email', 'canal', 'campana', 'mensaje', 'respuestas', 'origen', 'rut', 'comuna', 'acepta', 'pagina', 'key',
+  'full_name', 'first_name', 'last_name', 'phone', 'phone_number', 'correo', 'id', 'leadgen_id', 'lead_id', 'created_time', 'form_id', 'form_name', 'ad_id', 'ad_name',
+  'adset_id', 'adset_name', 'campaign_id', 'campaign_name', 'page_id', 'platform', 'is_organic', 'field_data', 'custom_disclaimer_responses', 'partner_name', 'retailer_item_id', 'vehicle', 'inbox_url',
+  'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', ...CAL]);
+// Normaliza lo que mandan Meta (field_data), Make o Zapier: datos de contacto a su lugar y el resto como respuestas.
+// Así basta con mandar el lead completo, sin mapear campo por campo.
+export function normalizarExterno(d) {
+  if (Array.isArray(d.field_data)) {
+    for (const f of d.field_data.slice(0, 40)) {
+      const k = clean(f && f.name, 60), v = Array.isArray(f && f.values) ? f.values.join(', ') : f && f.value;
+      if (k && v != null && d[k] == null) d[k] = v;
+    }
+  }
+  const nk = k => String(k).toLowerCase().trim().replace(/[\s-]+/g, '_'); // «Full Name» (Make/Zapier) = full_name (Meta)
+  const lower = Object.fromEntries(Object.keys(d).map(k => [nk(k), k]));
+  const get = (...ks) => { for (const k of ks) { const o = lower[k]; if (o && d[o] != null && String(d[o]).trim()) return d[o]; } return undefined; };
+  d.nombre = d.nombre || get('nombre', 'nombre_completo', 'full_name', 'nombre_y_apellido', 'name') || [get('first_name', 'nombre_de_pila'), get('last_name', 'apellido')].filter(Boolean).join(' ') || undefined;
+  d.telefono = d.telefono || get('telefono', 'teléfono', 'phone_number', 'phone', 'número_de_teléfono', 'celular', 'whatsapp');
+  d.email = d.email || get('email', 'correo', 'correo_electrónico', 'correo_electronico', 'e_mail');
+  d.comuna = d.comuna || get('city', 'ciudad', 'comuna');
+  if (!d.campana) d.campana = get('campaign_name', 'campana', 'campaña', 'form_name', 'ad_name');
+  if (!d.canal && (d.field_data || get('form_id', 'form_name', 'leadgen_id', 'ad_id', 'platform'))) d.canal = 'meta';
+  const usados = new Set(['nombre', 'nombre_completo', 'nombre_y_apellido', 'name', 'nombre_de_pila', 'apellido', 'teléfono', 'número_de_teléfono', 'celular', 'whatsapp', 'correo_electrónico', 'correo_electronico', 'e_mail', 'city', 'ciudad', 'campaña']);
+  const extra = {};
+  for (const [k, v] of Object.entries(d)) {
+    const kl = nk(k);
+    if (NO_RESP.has(kl) || usados.has(kl) || v == null || typeof v === 'object') continue;
+    const t = String(v).trim(); if (t) extra[k.replace(/_/g, ' ')] = t;
+  }
+  if (Object.keys(extra).length) d.respuestas = { ...extra, ...(d.respuestas && typeof d.respuestas === 'object' ? d.respuestas : {}) };
+  if (!d.origen) {
+    const o = {}; for (const k of ['campaign_name', 'adset_name', 'ad_name', 'form_name', 'platform', 'leadgen_id', 'id']) { const v = get(k); if (v != null && typeof v !== 'object') o[k] = v; }
+    if (Object.keys(o).length) d.origen = { utm_source: 'meta', utm_campaign: d.campana || '', ...o };
+  }
+  return d;
+}
+
 export async function procesar(d, { externo, viaPlanilla, pais = '', ciudad = '', reintento = false }) {
+  if (externo) normalizarExterno(d);
   const canal = externo ? (CANALES[d.canal] ? d.canal : 'otro') : 'web';
   // Respuestas en texto libre (planilla de Meta, Zapier…): las que se reconocen pasan a las claves con puntaje.
   // El formulario del sitio .cl también manda respuestas (qué busca, qué quiere recibir); máximo 6 desde la web.

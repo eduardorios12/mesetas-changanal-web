@@ -95,9 +95,10 @@ export function mapearRespuestas(resp) {
   const claves = {}, resto = {};
   Object.entries(resp || {}).forEach(([q, a]) => {
     const nq = normTxt(q), na = normTxt(a);
-    const regla = MAPEO.find(m => !claves[m.k] && m.p.test(nq));
-    const hit = regla && regla.r.find(([re]) => re.test(na));
-    if (hit) claves[regla.k] = hit[1]; else resto[q] = a;
+    // Una pregunta puede calzar con varias reglas («¿Cuándo te gustaría visitar Changanal?»): gana la primera cuya respuesta se reconoce.
+    let hit = null;
+    for (const m of MAPEO) { if (claves[m.k] || !m.p.test(nq)) continue; const h = m.r.find(([re]) => re.test(na)); if (h) { hit = [m.k, h[1]]; break; } }
+    if (hit) claves[hit[0]] = hit[1]; else resto[q] = a;
   });
   return { claves, resto };
 }
