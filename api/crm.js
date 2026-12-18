@@ -339,7 +339,7 @@ export default async function handler(req, res) {
       if (!can(me, 'config')) deny();
       const clave = await tx(db => { db.secretos = db.secretos || {}; if (!db.secretos.planilla || d.nueva) db.secretos.planilla = 'pl_' + rid(16); return db.secretos.planilla; });
       const url = (process.env.PUBLIC_URL || ('https://' + req.headers.host)).replace(/\/+$/, '');
-      return json(res, 200, { ok: true, script: planillaScript(url, clave), nueva: !!d.nueva });
+      return json(res, 200, { ok: true, script: planillaScript(url, clave), nueva: !!d.nueva, make_url: url + '/api/lead?fuente=externo&key=' + clave });
     }
 
     // ---------- análisis de marketing ----------
