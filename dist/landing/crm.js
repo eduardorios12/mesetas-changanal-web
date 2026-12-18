@@ -1344,8 +1344,8 @@
       '<p>' + (S.planilla_ultimo ? '✅ Último lead recibido desde la planilla: <b>' + fdate(S.planilla_ultimo) + '</b>' : '⚠️ Todavía no llega ningún lead desde la planilla.') + '</p>' +
       '<ol class="ipasos"><li>Toca <b>Copiar script</b> (ya trae la dirección y la clave).</li><li>En la Google Sheet: <b>Extensiones › Apps Script</b>, borra todo, pega y guarda.</li><li>Arriba elige <b>probar</b> y toca <b>Ejecutar</b>: debe decir «Conexión correcta».</li><li>Elige <b>instalar</b> y toca <b>Ejecutar</b>. Autoriza con tu cuenta de Google.</li></ol>' +
       '<p><button class="btn sm" id="plcopy">Copiar script</button> <button class="lnk" id="plnew">Generar clave nueva</button></p><p class="hint">«Generar clave nueva» invalida la anterior: solo úsalo si la clave se compartió por error, y vuelve a pegar el script.</p></div>' +
-      '<div class="card" style="margin-bottom:16px"><h3>Make o Zapier → CRM (formulario de Meta sin planilla)</h3><p>En Make: <b>Facebook Lead Ads › Watch New Leads</b> y luego <b>HTTP › Make a request</b> con método <b>POST</b>, a esta dirección. El CRM entiende el lead tal como lo manda Meta (nombre, teléfono, email y preguntas).</p>' +
-      '<p><button class="btn sm" id="mkcopy">Copiar dirección para Make</button></p><p class="hint">La dirección trae la misma clave de la planilla: no la publiques. Si generas una clave nueva, vuelve a copiarla en Make.</p></div>' +
+      '<div class="card" style="margin-bottom:16px"><h3>Ingreso directo de leads</h3><p>Dirección para cargar leads al CRM desde otra herramienta. El CRM entiende el lead tal como lo manda Meta (nombre, teléfono, email y preguntas).</p>' +
+      '<p><button class="btn sm" id="mkcopy">Copiar dirección de ingreso</button></p><p class="hint">La dirección trae la misma clave de la planilla: no la publiques.</p></div>' +
       '<div class="card" style="margin-bottom:16px"><h3>Landing «Agenda tu visita» → CRM</h3>' +
       '<p>' + (S.web_ultimo ? '✅ Último lead recibido desde la landing: <b>' + fdate(S.web_ultimo) + '</b>' : '⚠️ Todavía no llega ningún lead desde la landing.') + '</p>' +
       (S.entradas_pendientes == null ? '' : S.entradas_pendientes ? '<p>⚠️ <b>' + S.entradas_pendientes + '</b> lead(s) recibidos que aún no se guardan. Se reintentan solos; también puedes <button class="btn sm" id="entrein">Reintentar ahora</button></p>' : '<p>✅ No hay leads pendientes: todo lo recibido quedó guardado.</p>') +
@@ -1384,8 +1384,8 @@
     if ($('#plcopy')) $('#plcopy').onclick = () => plGo(false);
     if ($('#mkcopy')) $('#mkcopy').onclick = () => api('planilla_script', {}).then(r => {
       if (!r.ok) return toast(r.error || 'Error');
-      const show = () => modal('<h2>Dirección para Make</h2><p class="hint">Cópiala y pégala en el campo URL del módulo HTTP.</p><textarea style="width:100%;height:90px;font:12px monospace" readonly>' + esc(r.make_url) + '</textarea>');
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(r.make_url).then(() => toast('Dirección copiada: pégala en Make', 4000), show); else show();
+      const show = () => modal('<h2>Dirección de ingreso</h2><p class="hint">Cópiala desde aquí.</p><textarea style="width:100%;height:90px;font:12px monospace" readonly>' + esc(r.make_url) + '</textarea>');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(r.make_url).then(() => toast('Dirección copiada', 4000), show); else show();
     });
     if ($('#plnew')) $('#plnew').onclick = () => { if (confirm('¿Crear una clave nueva? El script que ya está en la planilla dejará de funcionar hasta que pegues el nuevo.')) plGo(true); };
     if ($('#tmail')) $('#tmail').onclick = () => api('test_email', {}).then(r => toast(r.ok ? 'Correo enviado a ' + S.me.email : r.error));
