@@ -2,7 +2,7 @@
 (function () {
   // ---- Medición: pega aquí los IDs cuando los tengas (vacío = desactivado) ----
   // WA: número que recibe los WhatsApp de la landing. PRUEBA: celular de Eduardo; volver a 56923768485 (ventas) al publicar.
-  var CFG = { GA4: '', META_PIXEL: '4582547838681556', WA: '56923768485' };
+  var CFG = { GA4: '', META_PIXEL: '4582547838681556', META_PIXEL_2: '3724160254424580', WA: '56923768485' };
   window.CHG = CFG;
   if (CFG.GA4) {
     var s = document.createElement('script'); s.async = 1; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + CFG.GA4; document.head.appendChild(s);
@@ -10,7 +10,7 @@
   }
   if (CFG.META_PIXEL) {
     !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments) }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s) }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
-    fbq('init', CFG.META_PIXEL); fbq('track', 'PageView');
+    fbq('init', CFG.META_PIXEL); if (CFG.META_PIXEL_2) fbq('init', CFG.META_PIXEL_2); fbq('track', 'PageView');
   }
   window.track = function (name, data) {
     try { if (window.gtag) gtag('event', name, data || {}); } catch (e) {}
