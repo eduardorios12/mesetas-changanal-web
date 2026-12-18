@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { ETAPAS, ETAPA_N, CANALES, newId, rid, score, clean, normTel, normMail, today } from './_lib.js';
 import { PROYECTO, SITIOS, PAGO, PLANTILLAS, PB_PLANTILLAS, CAL, MOTIVOS, EMAIL_V1, NUTRI_V3 } from './_proyecto.js';
 import { ensure as ensureMkt } from './_marketing.js';
+import { vars, render } from './_auto.js';
 
 const PATH = 'crm/db.json';
 const LOCAL = process.env.CRM_LOCAL_DB;
@@ -59,9 +60,10 @@ export async function backup() {
 }
 
 // ---------- estructura inicial: sitios, pago y plantillas vienen de _proyecto.js ----------
+const LLAMA_D0 = 'Día 0: después del WhatsApp de nutrición, llamar para presentarte (sin pedir visita)';
 const PB_AUTOS = [
-  { id: 'pb_d0', nombre: 'Manual · Lead nuevo: día 0, día 1 y día 4 hasta lograr contacto', activa: true, trigger: 'lead_nuevo', filtro: { canal: ['web', 'meta', 'instagram', 'portal', 'whatsapp', 'referido', 'email', 'evento', 'otro'] }, detener: true,
-    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_hola' }, { espera: 0, accion: 'tarea', tipo: 'llamar', txt: 'Día 0: llamar hasta lograr contacto telefónico' },
+  { id: 'pb_d0', nombre: 'Manual · Lead nuevo: nutrición día 0 y día 1, visita recién el día 4', activa: true, trigger: 'lead_nuevo', filtro: { canal: ['web', 'meta', 'instagram', 'portal', 'whatsapp', 'referido', 'email', 'evento', 'otro'] }, detener: true,
+    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_hola' }, { espera: 0, accion: 'tarea', tipo: 'llamar', txt: LLAMA_D0 },
       { espera: 1, accion: 'whatsapp', plantilla: 'pb_dia1' }, { espera: 1, accion: 'tarea', tipo: 'llamar', txt: 'Día 1: segundo intento de llamada' },
       { espera: 4, accion: 'whatsapp', plantilla: 'pb_dia4' }, { espera: 4, accion: 'tarea', tipo: 'llamar', txt: 'Día 4: último intento de llamada' }] },
   { id: 'pb_contacto', nombre: 'Manual · Contactado: brochure y cotización', activa: true, trigger: 'etapa', etapa: 'contactado', filtro: {}, detener: true,
@@ -175,6 +177,35 @@ function upgrade(d) {
       if (x && n && x.texto === v.texto) { x.texto = n.texto; x.nombre = n.nombre; if (n.sinBrochure) x.sinBrochure = n.sinBrochure; else delete x.sinBrochure; }
     });
     c.playbook_v = 4;
+  }
+  if (c.playbook_v < 5) {
+    // Pedido del dueño (18-dic): la nutrición va antes del primer contacto y nadie pide la visita al inicio.
+    // Se aplica a la fuerza (aunque la plantilla se haya editado) y se corrigen las tareas pendientes.
+    const NUEVAS = [...PLANTILLAS, ...PB_PLANTILLAS], IDS = NUTRI_V3.map(v => v.id);
+    IDS.forEach(id => { const x = c.plantillas.find(y => y.id === id), n = NUEVAS.find(y => y.id === id); if (!n) return;
+      if (!x) { c.plantillas.push(structuredClone(n)); return; }
+      x.texto = n.texto; x.nombre = n.nombre; if (n.sinBrochure) x.sinBrochure = n.sinBrochure; else delete x.sinBrochure; });
+    c.automatizaciones.forEach(r => { if (PB_REEMPLAZA.includes(r.id)) r.activa = false; });
+    const d0 = c.automatizaciones.find(r => r.id === 'pb_d0');
+    if (d0) { d0.nombre = 'Manual · Lead nuevo: nutrición día 0 y día 1, visita recién el día 4'; d0.pasos.forEach(p => { if (p.txt === 'Día 0: llamar hasta lograr contacto telefónico') p.txt = LLAMA_D0; }); }
+    const plant = id => c.plantillas.find(y => y.id === id);
+    (d.leads || []).forEach(l => {
+      if (!Array.isArray(l.tareas)) return;
+      const pend = l.tareas.filter(t => !t.hecha);
+      const tieneHola = pend.some(t => t.plant === 'pb_hola') || !!(l.env && Object.keys(l.env).some(k => k.startsWith('pb_hola')));
+      l.tareas = l.tareas.filter(t => t.hecha || !(t.plant === 'wa_bienvenida' && tieneHola));
+      l.tareas.forEach(t => {
+        if (t.hecha) return;
+        if (t.txt === 'Día 0: llamar hasta lograr contacto telefónico') t.txt = LLAMA_D0;
+        if (t.tipo !== 'whatsapp' || !IDS.includes(t.plant)) return;
+        if (t.plant === 'wa_bienvenida') t.plant = 'pb_hola';
+        const pl = plant(t.plant); if (!pl) return;
+        try { t.mensaje = render(t.bro || !pl.sinBrochure ? pl.texto : pl.sinBrochure, vars(d, l)); t.txt = `WhatsApp: ${pl.nombre}`; if (!/\{\{\s*brochure/.test(pl.texto)) delete t.bro; } catch (e) { console.error('NUTRI_V5', e.message); }
+      });
+      // La tarea de nutrición va primero en la lista.
+      l.tareas.sort((a, b) => (a.hecha === b.hecha ? 0 : a.hecha ? 1 : -1) || (a.plant === 'pb_hola' ? -1 : b.plant === 'pb_hola' ? 1 : 0));
+    });
+    c.playbook_v = 5;
   }
   c.campanas = c.campanas || [];
   c.asignacion = c.asignacion || { roles: ['vendedor'], ultimo: '' };
