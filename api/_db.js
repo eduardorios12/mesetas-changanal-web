@@ -5,7 +5,7 @@ import { put, get, head, list } from '@vercel/blob';
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { ETAPAS, ETAPA_N, CANALES, newId, rid, score, clean, normTel, normMail, today } from './_lib.js';
-import { PROYECTO, SITIOS, PAGO, PLANTILLAS, PB_PLANTILLAS, CAL, MOTIVOS, EMAIL_V1 } from './_proyecto.js';
+import { PROYECTO, SITIOS, PAGO, PLANTILLAS, PB_PLANTILLAS, CAL, MOTIVOS, EMAIL_V1, NUTRI_V3 } from './_proyecto.js';
 import { ensure as ensureMkt } from './_marketing.js';
 
 const PATH = 'crm/db.json';
@@ -167,6 +167,14 @@ function upgrade(d) {
     // Correos con firma institucional: se quita el nombre del vendedor al final de las plantillas que nadie editó.
     Object.entries(EMAIL_V1).forEach(([id, viejo]) => { const x = c.plantillas.find(y => y.id === id), nuevo = PLANTILLAS.find(y => y.id === id); if (x && nuevo && x.texto === viejo) x.texto = nuevo.texto; });
     c.playbook_v = 3;
+  }
+  if (c.playbook_v < 4) {
+    // Cadencia de nutrición (pedido del dueño): primero interés y nutrición, la visita se invita después. Solo plantillas que nadie editó.
+    NUTRI_V3.forEach(v => {
+      const x = c.plantillas.find(y => y.id === v.id), n = [...PLANTILLAS, ...PB_PLANTILLAS].find(y => y.id === v.id);
+      if (x && n && x.texto === v.texto) { x.texto = n.texto; x.nombre = n.nombre; if (n.sinBrochure) x.sinBrochure = n.sinBrochure; else delete x.sinBrochure; }
+    });
+    c.playbook_v = 4;
   }
   c.campanas = c.campanas || [];
   c.asignacion = c.asignacion || { roles: ['vendedor'], ultimo: '' };
