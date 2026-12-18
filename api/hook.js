@@ -3,11 +3,16 @@
 //   cot   · cotización pública para el cliente (?id=&k=)
 //   meta  · webhook de formularios de Meta Lead Ads (Facebook / Instagram)
 //   wa    · webhook de WhatsApp Business (mensajes entrantes)
+//   mkt   · métricas de marketing desde otra máquina (Adspirer, Make, Zapier, Apps Script) con x-api-key = INGEST_KEY
 import crypto from 'node:crypto';
-import { json, rawBody, qp, clean, normTel, today, chatLead } from './_lib.js';
+import { json, rawBody, qp, clean, normTel, today, chatLead, ufHoy, aplicarUf } from './_lib.js';
+import { mapearRespuestas, PROYECTO } from './_proyecto.js';
 import { load, tx, backup, upsertLead, hist, fixLead } from './_db.js';
 import { tick, fire, runFx, applyFxLog } from './_auto.js';
 import { digest } from './_coach.js';
+import { reintentarPendientes } from './lead.js';
+import { pushLead, pushSenal } from './_push.js';
+import { upsert as mktUpsert, pull as mktPull, applyPull as mktApply, TIPOS as MKT_TIPOS, FUENTES as MKT_FUENTES } from './_marketing.js';
 
 const okSig = (raw, sig) => {
   const sec = process.env.META_APP_SECRET; if (!sec) return true; // sin secreto configurado no se verifica
@@ -26,12 +31,28 @@ export default async function handler(req, res) {
     if (a === 'cron') {
       const auth = req.headers.authorization || '';
       if (process.env.CRON_SECRET ? auth !== 'Bearer ' + process.env.CRON_SECRET : !/vercel-cron/i.test(req.headers['user-agent'] || '')) return json(res, 401, { ok: false });
-      let fx = [];
-      const r = await tx(db => { const t = tick(db); fx = t.fx; if (db.meta.resumen_diario !== today()) { db.meta.resumen_diario = today(); fx = fx.concat(digest(db)); } return { cambios: t.cambios }; });
+      let fx = []; const uf = await ufHoy();
+      const r = await tx(db => { aplicarUf(db, uf); const t = tick(db); fx = t.fx; if (db.meta.resumen_diario !== today()) { db.meta.resumen_diario = today(); fx = fx.concat(digest(db)); } return { cambios: t.cambios }; });
       const logs = await runFx(fx); if (logs.length) await tx(db => { applyFxLog(db, logs); return true; });
+      // Métricas de marketing de los conectores que estén configurados (Meta Ads, GA4, Clarity).
+      const mp = await mktPull().catch(e => { console.error('MKT', e.message); return []; });
+      const mkt = mp.length ? await tx(db => mktApply(db, mp)).catch(e => ({ error: e.message })) : 'sin conectores';
+      // Leads que no se alcanzaron a guardar (base ocupada, corte de Vercel): se reintentan aquí.
+      const rein = await reintentarPendientes(100).catch(e => ({ error: e.message }));
       const b = await backup().catch(e => 'error ' + e.message);
-      console.log('CRON', JSON.stringify(r), 'envios', fx.length, 'respaldo', b);
-      return json(res, 200, { ok: true, ...r, envios: fx.length, respaldo: b });
+      console.log('CRON', JSON.stringify(r), 'envios', fx.length, 'respaldo', b, 'marketing', JSON.stringify(mkt), 'reintento', JSON.stringify(rein));
+      return json(res, 200, { ok: true, ...r, envios: fx.length, respaldo: b, marketing: mkt, reintento: rein });
+    }
+
+    if (a === 'mkt') {
+      if (req.method !== 'POST') return json(res, 405, { ok: false });
+      const want = process.env.INGEST_KEY || '', got = String(req.headers['x-api-key'] || '');
+      if (!want || got.length !== want.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want))) return json(res, 401, { ok: false });
+      const d = JSON.parse(await rawBody(req) || '{}');
+      if (!MKT_TIPOS[d.tipo]) return json(res, 400, { ok: false, error: 'tipo debe ser ads, web o clarity' });
+      const fuente = MKT_FUENTES.includes(d.fuente) ? d.fuente : 'externo';
+      const r = await tx(db => { const out = mktUpsert(db, d.tipo, d.rows, fuente, !!d.reemplazar); db.marketing.sync[fuente] = { t: new Date().toISOString(), ok: true, filas: out.cargadas }; return out; });
+      return json(res, 200, { ok: true, ...r });
     }
 
     if (a === 'cot') {
@@ -47,8 +68,12 @@ export default async function handler(req, res) {
           return true;
         }).catch(e => console.error('VISTA', e.message));
       }
+      if (!interno && q.estado === 'enviada' && !/bot|crawl|preview|facebookexternalhit|whatsapp/i.test(req.headers['user-agent'] || '')) {
+        const l = db.leads.find(y => y.id === q.lead_id);
+        if (l) await pushSenal(l, '👀 ' + (l.nombre || 'Un cliente') + ' abrió su cotización', `${q.num} · sitio ${q.sitio_id}. Buen momento para llamar.`);
+      }
       const { token, historial, vistas, autor_id, lead_id, notas, aprobada_por, ...pub } = q;
-      return json(res, 200, { ok: true, quote: pub, empresa: db.config.empresa });
+      return json(res, 200, { ok: true, quote: pub, empresa: db.config.empresa, proyecto: { nombre: PROYECTO.nombre, lugar: PROYECTO.lugar, instagram: PROYECTO.instagram, web: PROYECTO.web } });
     }
 
     if (a === 'meta') {
@@ -65,15 +90,17 @@ export default async function handler(req, res) {
           (info.field_data || []).forEach(f => { fields[f.name] = (f.values || []).join(', '); });
         }
         const nombre = fields.full_name || [fields.first_name, fields.last_name].filter(Boolean).join(' ') || 'Lead Meta ' + v.leadgen_id;
-        const respuestas = Object.fromEntries(Object.entries(fields).filter(([k]) => !['full_name', 'first_name', 'last_name', 'phone_number', 'email'].includes(k)).map(([k, x]) => [clean(k, 60), clean(x, 200)]));
-        let fx = [];
+        const { claves, resto } = mapearRespuestas(Object.fromEntries(Object.entries(fields).filter(([k]) => !['full_name', 'first_name', 'last_name', 'phone_number', 'email'].includes(k)).map(([k, x]) => [clean(k, 60), clean(x, 200)])));
+        const respuestas = resto;
+        let fx = [], nuevoLead = null;
         await tx(db => {
-          fx = [];
-          const { lead, nuevo } = upsertLead(db, { nombre, telefono: fields.phone_number, email: fields.email, respuestas, campana: info.campaign_name || v.campaign_id || '', origen: { utm_source: info.platform === 'ig' ? 'instagram' : 'facebook', utm_medium: 'lead_ads', utm_campaign: info.campaign_name || '', utm_content: info.ad_name || v.ad_id || '', form_id: v.form_id || '', leadgen_id: v.leadgen_id } }, { canal: 'meta', txt: `Formulario de Meta${info.campaign_name ? ' · ' + info.campaign_name : ''}` });
-          if (nuevo) fx = fire(db, lead, 'lead_nuevo');
+          fx = []; nuevoLead = null;
+          const { lead, nuevo } = upsertLead(db, { nombre, telefono: fields.phone_number, email: fields.email, ...claves, respuestas, campana: info.campaign_name || v.campaign_id || '', origen: { utm_source: info.platform === 'ig' ? 'instagram' : 'facebook', utm_medium: 'lead_ads', utm_campaign: info.campaign_name || '', utm_content: info.ad_name || v.ad_id || '', form_id: v.form_id || '', leadgen_id: v.leadgen_id } }, { canal: 'meta', txt: `Formulario de Meta${info.campaign_name ? ' · ' + info.campaign_name : ''}` });
+          if (nuevo) { fx = fire(db, lead, 'lead_nuevo'); nuevoLead = structuredClone(lead); }
           fx.push({ kind: 'chat', lead: lead.id, text: chatLead(lead) });
           return true;
         });
+        if (nuevoLead) await pushLead(nuevoLead);
         const logs = await runFx(fx); if (logs.length) await tx(db => { applyFxLog(db, logs); return true; });
       }
       return json(res, 200, { ok: true, n: ids.length });
@@ -89,18 +116,20 @@ export default async function handler(req, res) {
         (v.messages || []).forEach(m => msgs.push({ tel: normTel(m.from), nombre: names[m.from] || '', txt: m.text?.body || m.button?.text || m.interactive?.button_reply?.title || `[${m.type}]` }));
       }));
       if (msgs.length) {
-        let fx = [];
+        let fx = [], nuevos = [];
         await tx(db => {
-          fx = [];
+          fx = []; nuevos = [];
           for (const m of msgs) {
             const { lead, nuevo } = upsertLead(db, { nombre: m.nombre || 'WhatsApp ' + m.tel, telefono: m.tel }, { canal: 'whatsapp', txt: 'Escribió por WhatsApp' });
             fixLead(lead); hist(lead, 'whatsapp_in', `Cliente: ${clean(m.txt, 400)}`);
             lead.wa_ultimo_in = new Date().toISOString();
-            if (nuevo) fx.push(...fire(db, lead, 'lead_nuevo'));
+            if (nuevo) { fx.push(...fire(db, lead, 'lead_nuevo')); nuevos.push(lead); }
             else if (lead.responsable_id) lead.tareas.push({ id: crypto.randomBytes(4).toString('hex'), tipo: 'whatsapp', txt: 'Responder WhatsApp del cliente', mensaje: '', fecha: today(), asignado: lead.responsable_id, creado: new Date().toISOString(), auto: true });
           }
+          nuevos = nuevos.map(l => structuredClone(l));
           return true;
         });
+        for (const l of nuevos) await pushLead(l);
         const logs = await runFx(fx); if (logs.length) await tx(db => { applyFxLog(db, logs); return true; });
       }
       return json(res, 200, { ok: true });

@@ -5,6 +5,8 @@ import { put, get, head, list } from '@vercel/blob';
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { ETAPAS, ETAPA_N, CANALES, newId, rid, score, clean, normTel, normMail, today } from './_lib.js';
+import { PROYECTO, SITIOS, PAGO, PLANTILLAS, PB_PLANTILLAS, CAL, MOTIVOS, EMAIL_V1 } from './_proyecto.js';
+import { ensure as ensureMkt } from './_marketing.js';
 
 const PATH = 'crm/db.json';
 const LOCAL = process.env.CRM_LOCAL_DB;
@@ -56,53 +58,14 @@ export async function backup() {
   return 'ok';
 }
 
-// ---------- estructura inicial ----------
-const SITIOS = [
-  { id: '77-03', sector: 'Nor/Poniente', m2: 6364.71, uf: 1750, plano: 'p77', x: 58.6, y: 58 },
-  { id: '77-04', sector: 'Nor/Poniente', m2: 6366.57, uf: 1750, plano: 'p77', x: 60.3, y: 71 },
-  { id: '77-05', sector: 'Nor/Poniente', m2: 5853.98, uf: 1600, plano: 'p77', x: 66.5, y: 82 },
-  { id: '78-12', sector: 'Norte', m2: 7766.56, uf: 1669, plano: 'p78', x: 35.9, y: 28.4 },
-  { id: '81-04', sector: 'Humedal', m2: 5117.90, uf: 2411, plano: 'p81', x: 69.5, y: 32.9 },
-  { id: '81-05', sector: 'Humedal', m2: 5491.87, uf: 2459, plano: 'p81', x: 64.4, y: 56.4 },
-].map(s => ({ ...s, estado: 'disponible' }));
-const PAGO = { uf: 41400, validez: 15, reserva: 50, dcto: 5, pieHip: 30, tasaHip: 4.5, aniosHip: 20, pieDir: 20, cuotasDir: 36, tasaDir: 0, borrador: true, dctoMaxVendedor: 5 };
-const PLANTILLAS = [
-  { id: 'wa_bienvenida', canal: 'whatsapp', nombre: 'Primer contacto', texto: 'Hola {{nombre}}, te saluda {{vendedor}} de Mesetas Changanal. Recibimos tu interés en los últimos sitios frente a Playa Grande de Tongoy. Te dejo el brochure: {{brochure}} ¿Qué día te acomoda venir a conocerlos?' },
-  { id: 'wa_confirmar', canal: 'whatsapp', nombre: 'Confirmar visita', texto: 'Hola {{nombre}}, te confirmo tu visita a Mesetas Changanal el {{fecha_visita}} a las {{hora_visita}}. Te esperamos en la sala de ventas, km 6 camino a Puerto Aldea desde Tongoy. Ubicación: {{mapa}}' },
-  { id: 'wa_recordatorio', canal: 'whatsapp', nombre: 'Recordatorio de visita', texto: 'Hola {{nombre}}, te recuerdo que mañana nos vemos en Mesetas Changanal a las {{hora_visita}}. Cualquier cosa me escribes por aquí. ¡Nos vemos! Ubicación: {{mapa}}' },
-  { id: 'wa_seguimiento', canal: 'whatsapp', nombre: 'Seguimiento', texto: 'Hola {{nombre}}, ¿cómo estás? Quería saber si pudiste revisar el brochure de Mesetas Changanal. Quedan muy pocos sitios y me encantaría mostrártelos. ¿Te acomoda agendar una visita esta semana?' },
-  { id: 'wa_postvisita', canal: 'whatsapp', nombre: 'Después de la visita', texto: 'Hola {{nombre}}, gracias por visitarnos en Mesetas Changanal. ¿Qué te pareció? Si quieres, te preparo la cotización del sitio que más te gustó con las alternativas de pago.' },
-  { id: 'wa_cotizacion', canal: 'whatsapp', nombre: 'Enviar cotización', texto: 'Hola {{nombre}}, te envío la cotización del sitio {{sitio}} de Mesetas Changanal: {{link_cotizacion}} Quedo atento a tus preguntas.' },
-  { id: 'wa_seg_cotizacion', canal: 'whatsapp', nombre: 'Seguimiento de cotización', texto: 'Hola {{nombre}}, ¿pudiste revisar la cotización del sitio {{sitio}}? Si te sirve, conversamos las alternativas de pago o te muestro otro sitio. {{link_cotizacion}}' },
-  { id: 'wa_reactivar', canal: 'whatsapp', nombre: 'Reactivar', texto: 'Hola {{nombre}}, soy {{vendedor}} de Mesetas Changanal. Hace un tiempo conversamos sobre los sitios frente a Playa Grande. Tenemos novedades y quería saber si sigues buscando tu lugar junto al mar.' },
-  { id: 'em_bienvenida', canal: 'email', nombre: 'Bienvenida con brochure', asunto: '{{nombre}}, tu brochure de Mesetas Changanal', texto: 'Hola {{nombre}}:\n\nGracias por tu interés en Mesetas Changanal, en Playa Grande de Tongoy. Aquí tienes el brochure con los sitios disponibles, el master plan y las alternativas de pago:\n{{brochure}}\n\nLa mejor forma de conocer el proyecto es caminarlo. ¿Qué día te acomoda visitarnos? Respóndeme este correo o escríbeme por WhatsApp al {{vendedor_tel}}.\n\nUn saludo,\n{{vendedor}}\nMesetas Changanal' },
-  { id: 'em_cotizacion', canal: 'email', nombre: 'Cotización', asunto: 'Cotización sitio {{sitio}} · Mesetas Changanal', texto: 'Hola {{nombre}}:\n\nTe envío la cotización del sitio {{sitio}}. Puedes verla e imprimirla aquí:\n{{link_cotizacion}}\n\nQuedo atento a tus preguntas.\n\n{{vendedor}}\nMesetas Changanal · {{vendedor_tel}}' },
-  { id: 'em_seguimiento', canal: 'email', nombre: 'Seguimiento', asunto: '¿Conversamos, {{nombre}}?', texto: 'Hola {{nombre}}:\n\nQuería saber si pudiste revisar la información de Mesetas Changanal. Quedan pocos sitios disponibles y me encantaría mostrártelos en persona.\n\n{{vendedor}}\nMesetas Changanal · {{vendedor_tel}}' },
-];
-// ---------- manual de ventas (cadencia del asistente). Se agregan una vez a las bases existentes (config.playbook_v) ----------
-const OFERTA = 'quedan solo 5 sitios y tenemos un beneficio para los últimos, desde $58 millones de pesos';
-const PB_PLANTILLAS = [
-  { id: 'pb_hola', canal: 'whatsapp', nombre: 'Día 0: primer contacto', texto: `Hola {{nombre}}, soy {{vendedor}} de Mesetas Changanal, en Playa Grande de Tongoy. Estoy aquí para darte toda la información. ¿Te acomoda que te llame hoy? ¿Ya conoces las parcelas de Changanal? Te cuento que ${OFERTA}.` },
-  { id: 'pb_dia1', canal: 'whatsapp', nombre: 'Día 1: segundo intento', texto: 'Hola {{nombre}}, ayer intenté ubicarte. No son parcelas comunes: son sitios de más de 5.000 m² frente al mar, junto al humedal, diseñados para cuidar el paisaje y vivir en comunidad. Quedan solo 5. ¿A qué hora te puedo llamar? Son 5 minutos.' },
-  { id: 'pb_dia4', canal: 'whatsapp', nombre: 'Día 4: último intento', texto: 'Hola {{nombre}}, te escribo por última vez para no molestarte. Si todavía sueñas con un lugar frente al mar en Tongoy, me encantaría mostrarte Changanal. Te dejo el brochure: {{brochure}} Cuando quieras, me escribes por aquí y te llamo.' },
-  { id: 'pb_brochure', canal: 'whatsapp', nombre: 'Brochure y cotización', texto: 'Gracias por la conversación, {{nombre}}. Te dejo el brochure de Mesetas Changanal: {{brochure}} Te preparo la cotización con la forma de pago que me comentaste y te la envío por aquí.' },
-  { id: 'pb_gracias', canal: 'whatsapp', nombre: 'Día libre +1: gracias', texto: 'Hola {{nombre}}, gracias por interesarte en Changanal. Te cuento que estoy gestionando todas tus preguntas y te respondo apenas tenga todo. Nos vamos a ver pronto en el proyecto. ¿Qué día te acomoda venir a conocerlo?' },
-  { id: 'pb_rec_llamada', canal: 'whatsapp', nombre: 'Día antes de la llamada', texto: 'Hola {{nombre}}, acuérdate que mañana {{hora_llamada}} te llamo para que sigamos conversando de las maravillosas parcelas de Changanal. ¡Hablamos!' },
-  { id: 'pb_vis3', canal: 'whatsapp', nombre: 'Visita: 3 días antes', texto: 'Hola {{nombre}}, te recuerdo que en 3 días, el {{fecha_visita}} a las {{hora_visita}}, tienes tu visita a Mesetas Changanal. Nos juntamos en la sala de ventas, km 6 camino a Puerto Aldea: {{mapa}} El día antes te pido que me confirmes por aquí.' },
-  { id: 'pb_vis1', canal: 'whatsapp', nombre: 'Visita: confirmar el día antes', texto: 'Hola {{nombre}}, mañana a las {{hora_visita}} nos vemos en Changanal. ¿Me confirmas por aquí que sigue en pie? Ubicación: {{mapa}}' },
-  { id: 'pb_vis0', canal: 'whatsapp', nombre: 'Visita: voy saliendo', texto: 'Hola {{nombre}}, voy saliendo al proyecto. Acuérdate que tenemos visita a las {{hora_visita}}. Te llamo en 5 minutos más.' },
-  { id: 'pb_postvisita', canal: 'whatsapp', nombre: 'Después de la visita', texto: 'Hola {{nombre}}, gracias por venir a Changanal. ¿Qué te pareció? Me quedé pensando en el sitio que más te gustó: te lo puedo dejar reservado hoy mismo para que nadie más lo tome mientras lo decides. ¿Lo conversamos?' },
-  { id: 'pb_seg_reserva', canal: 'whatsapp', nombre: 'Seguimiento para reservar', texto: 'Hola {{nombre}}, ¿pudiste pensarlo? Como quedan solo 5 sitios, te recomiendo dejar reservado el {{sitio}}: la reserva dura 1 mes y en ese tiempo vemos con calma el pie y la promesa. ¿Te ayudo a hacerla hoy?' },
-  { id: 'pb_reserva', canal: 'whatsapp', nombre: 'Reserva confirmada', texto: '¡Felicitaciones, {{nombre}}! Tu sitio {{sitio}} en Mesetas Changanal quedó reservado. Te envío el comprobante de reserva. La reserva dura 1 mes y en ese mes preparamos la escritura, pagas el pie y seguimos con la promesa o la escrituración. Cualquier duda, aquí estoy.' },
-  { id: 'pb_referido', canal: 'whatsapp', nombre: 'Fidelización: referido', texto: 'Hola {{nombre}}, ¿cómo vas con tu sitio en Changanal? Te quería contar que tenemos una promoción: si me das el dato de un amigo o familiar al que le pueda interesar y él cierra, te podemos entregar un beneficio para que avances rápido con tu proyecto. ¿Se te ocurre alguien?' },
-];
+// ---------- estructura inicial: sitios, pago y plantillas vienen de _proyecto.js ----------
 const PB_AUTOS = [
   { id: 'pb_d0', nombre: 'Manual · Lead nuevo: día 0, día 1 y día 4 hasta lograr contacto', activa: true, trigger: 'lead_nuevo', filtro: { canal: ['web', 'meta', 'instagram', 'portal', 'whatsapp', 'referido', 'email', 'evento', 'otro'] }, detener: true,
     pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_hola' }, { espera: 0, accion: 'tarea', tipo: 'llamar', txt: 'Día 0: llamar hasta lograr contacto telefónico' },
       { espera: 1, accion: 'whatsapp', plantilla: 'pb_dia1' }, { espera: 1, accion: 'tarea', tipo: 'llamar', txt: 'Día 1: segundo intento de llamada' },
       { espera: 4, accion: 'whatsapp', plantilla: 'pb_dia4' }, { espera: 4, accion: 'tarea', tipo: 'llamar', txt: 'Día 4: último intento de llamada' }] },
-  { id: 'pb_contacto', nombre: 'Manual · Contactado: brochure + cotización y gracias tras un día libre', activa: true, trigger: 'etapa', etapa: 'contactado', filtro: {}, detener: true,
-    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_brochure' }, { espera: 0, accion: 'tarea', tipo: 'cotizar', txt: 'Enviar cotización con el financiamiento que pidió' }, { espera: 2, accion: 'whatsapp', plantilla: 'pb_gracias' }] },
+  { id: 'pb_contacto', nombre: 'Manual · Contactado: brochure y cotización', activa: true, trigger: 'etapa', etapa: 'contactado', filtro: {}, detener: true,
+    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_brochure' }, { espera: 0, accion: 'tarea', tipo: 'cotizar', txt: 'Enviar cotización con el financiamiento que pidió' }, ] },
   { id: 'pb_llamada', nombre: 'Manual · Recordatorio el día antes de una llamada agendada', activa: true, trigger: 'llamada_antes', dias: 1, filtro: {},
     pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_rec_llamada' }] },
   { id: 'pb_agendada', nombre: 'Manual · Visita agendada: confirmar lugar y hora', activa: true, trigger: 'etapa', etapa: 'visita_agendada', filtro: {}, detener: true,
@@ -120,6 +83,21 @@ const PB_AUTOS = [
   { id: 'pb_inactivo', nombre: 'Manual · Sin respuesta en 7 días: seguimiento suave', activa: true, trigger: 'inactividad', dias: 7, etapas: ['nuevo', 'contactado'], filtro: {},
     pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'wa_seguimiento' }, { espera: 0, accion: 'tarea', tipo: 'llamar', txt: 'Seguimiento: intentar llamada' }] },
 ];
+// Seguimientos automáticos (v2). Cada mensaje se omite si ya se hizo a mano o por otra vía (ver _auto.js).
+const PB_AUTOS_2 = [
+  { id: 'pb_brochure_seg', nombre: 'Brochure recibido hace 2 días y sin contacto: ¿pudiste verlo?', activa: true, trigger: 'brochure_enviado', dias: 2, etapas: ['nuevo', 'contactado'], filtro: {},
+    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_vio_info' }] },
+  { id: 'pb_tras_llamada', nombre: 'Llamada registrada: gracias y brochure si no lo tiene', activa: true, trigger: 'llamada_hecha', filtro: {},
+    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_tras_llamada' }] },
+  { id: 'pb_no_vino', nombre: 'Visita no realizada: reagendar al día siguiente', activa: true, trigger: 'visita_no_realizada', dias: 1, filtro: {},
+    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_no_vino' }, { espera: 0, accion: 'tarea', tipo: 'llamar', txt: 'No vino a la visita: llamar y reagendar' }] },
+  { id: 'pb_inactivo14', nombre: 'Sin respuesta en 14 días: último intento', activa: true, trigger: 'inactividad', dias: 14, etapas: ['nuevo', 'contactado'], filtro: {},
+    pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_ultimo' }] },
+  { id: 'pb_inactivo30', nombre: 'Sin respuesta en 30 días: pasa a frío', activa: true, trigger: 'inactividad', dias: 30, etapas: ['nuevo', 'contactado'], filtro: {},
+    pasos: [{ espera: 0, accion: 'frio' }] },
+];
+const A_COT_V1 = [{ espera: 3, accion: 'whatsapp', plantilla: 'wa_seg_cotizacion' }, { espera: 6, accion: 'tarea', tipo: 'llamar', txt: 'Llamar para cerrar la cotización' }];
+const A_COT_V2 = [{ espera: 2, accion: 'whatsapp', plantilla: 'wa_seg_cotizacion', si: 'sin_respuesta' }, { espera: 5, accion: 'whatsapp', plantilla: 'pb_cot_vista', si: 'cot_vista' }, { espera: 6, accion: 'tarea', tipo: 'llamar', txt: 'Llamar para cerrar la cotización' }];
 // Reglas anteriores que el manual reemplaza (se desactivan, no se borran).
 const PB_REEMPLAZA = ['a_nuevo', 'a_inactivo', 'a_visita', 'a_visito'];
 const AUTOS = [
@@ -133,9 +111,8 @@ const AUTOS = [
     pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'wa_recordatorio' }] },
   { id: 'a_visito', nombre: 'Después de la visita: cotizar', activa: true, trigger: 'etapa', etapa: 'visito', filtro: {}, detener: true,
     pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'wa_postvisita' }, { espera: 1, accion: 'tarea', tipo: 'cotizar', txt: 'Preparar y enviar cotización' }] },
-  { id: 'a_cot', nombre: 'Cotización sin respuesta en 3 días', activa: true, trigger: 'cotizacion_enviada', filtro: {}, detener: true,
-    pasos: [{ espera: 3, accion: 'whatsapp', plantilla: 'wa_seg_cotizacion' }, { espera: 6, accion: 'tarea', tipo: 'llamar', txt: 'Llamar para cerrar la cotización' }] },
-  { id: 'a_perdido', nombre: 'Perdido: reactivar a los 60 días', activa: false, trigger: 'etapa', etapa: 'perdido', filtro: {}, detener: true,
+  { id: 'a_cot', nombre: 'Cotización: seguimiento a los 2 días y a los 5 si la abrió', activa: true, trigger: 'cotizacion_enviada', filtro: {}, detener: true, pasos: A_COT_V2 },
+  { id: 'a_perdido', nombre: 'Perdido: reactivar a los 60 días', activa: true, trigger: 'etapa', etapa: 'perdido', filtro: {}, detener: true,
     pasos: [{ espera: 60, accion: 'whatsapp', plantilla: 'wa_reactivar' }] },
 ];
 async function initDb() {
@@ -161,8 +138,6 @@ function upgrade(d) {
   const c = d.config = d.config || {};
   c.sitios = c.sitios || structuredClone(SITIOS);
   c.pago = { ...PAGO, ...(c.pago || {}) };
-  // 2026-11-29: el dueño confirmó pie de 20% + cuotas de crédito directo (antes 30% de borrador). Se aplica una vez.
-  if (!c.pago_v) { if (c.pago.pieDir === 30) c.pago.pieDir = 20; c.pago_v = 1; }
   c.plantillas = c.plantillas || structuredClone(PLANTILLAS);
   PLANTILLAS.forEach(p => { if (!c.plantillas.some(x => x.id === p.id)) c.plantillas.push(structuredClone(p)); });
   c.automatizaciones = c.automatizaciones || structuredClone(AUTOS);
@@ -172,15 +147,37 @@ function upgrade(d) {
     PB_AUTOS.forEach(r => { if (!c.automatizaciones.some(x => x.id === r.id)) c.automatizaciones.push(structuredClone(r)); });
     c.playbook_v = 1;
   }
+  if (c.playbook_v < 2) {
+    // Plantillas nuevas, y a las existentes les agrega la versión sin brochure (sin tocar el texto que hayan editado).
+    [...PLANTILLAS, ...PB_PLANTILLAS].forEach(p => {
+      const x = c.plantillas.find(y => y.id === p.id);
+      if (!x) c.plantillas.push(structuredClone(p));
+      else { if (p.sinBrochure && !x.sinBrochure) x.sinBrochure = p.sinBrochure; if (p.grupo && !x.grupo) x.grupo = p.grupo; }
+    });
+    PB_AUTOS_2.forEach(r => { if (!c.automatizaciones.some(x => x.id === r.id)) c.automatizaciones.push(structuredClone(r)); });
+    const cot = c.automatizaciones.find(r => r.id === 'a_cot');
+    if (cot && JSON.stringify(cot.pasos) === JSON.stringify(A_COT_V1)) { cot.pasos = structuredClone(A_COT_V2); cot.nombre = 'Cotización: seguimiento a los 2 días y a los 5 si la abrió'; }
+    // El «¿pudiste ver la información?» a los 2 días lo hace ahora pb_brochure_seg: se quita el «gracias» del mismo día.
+    const ct = c.automatizaciones.find(r => r.id === 'pb_contacto');
+    if (ct) { ct.pasos = ct.pasos.filter(p => !(p.plantilla === 'pb_gracias' && +p.espera === 2)); ct.nombre = ct.nombre.replace(' + cotización y gracias tras un día libre', ' y cotización'); }
+    const per = c.automatizaciones.find(r => r.id === 'a_perdido'); if (per) per.activa = true;
+    c.playbook_v = 2;
+  }
+  if (c.playbook_v < 3) {
+    // Correos con firma institucional: se quita el nombre del vendedor al final de las plantillas que nadie editó.
+    Object.entries(EMAIL_V1).forEach(([id, viejo]) => { const x = c.plantillas.find(y => y.id === id), nuevo = PLANTILLAS.find(y => y.id === id); if (x && nuevo && x.texto === viejo) x.texto = nuevo.texto; });
+    c.playbook_v = 3;
+  }
   c.campanas = c.campanas || [];
   c.asignacion = c.asignacion || { roles: ['vendedor'], ultimo: '' };
-  c.autor = { nombre: 'Eduardo Ríos', lema: 'Sistema de crecimiento inmobiliario', ...(c.autor || {}) }; if (!c.autor.instagram) c.autor.instagram = 'eduardo_rios_pro';
-  c.empresa = { email: 'ventas@changanal.cl', wa: '+56 9 2376 8485', ejecutivo: 'Mauricio Vega', ...(c.empresa || {}) };
-  c.motivos = c.motivos || ['Precio', 'Financiamiento', 'Ubicación / distancia', 'Compró en otro proyecto', 'No responde', 'Solo cotizaba', 'Otro'];
+  c.autor = { nombre: PROYECTO.autor.nombre, lema: PROYECTO.autor.lema, ...(c.autor || {}) }; if (!c.autor.instagram) c.autor.instagram = PROYECTO.autor.instagram;
+  c.empresa = { email: PROYECTO.email, wa: PROYECTO.whatsapp, ejecutivo: PROYECTO.ejecutivo, cargo: PROYECTO.cargo, ...(c.empresa || {}) }; if (!c.empresa.cargo) c.empresa.cargo = PROYECTO.cargo;
+  c.motivos = c.motivos || [...MOTIVOS];
+  ensureMkt(d);
   return d;
 }
 export function fixLead(l) {
-  l.notas = l.notas || []; l.historial = l.historial || []; l.tareas = l.tareas || []; l.cola = l.cola || []; l.hechas = l.hechas || {};
+  l.notas = l.notas || []; l.historial = l.historial || []; l.tareas = l.tareas || []; l.cola = l.cola || []; l.hechas = l.hechas || {}; l.env = l.env || {};
   l.etapa = ETAPAS.includes(l.etapa) ? l.etapa : 'nuevo'; l.canal = l.canal || 'web'; l.etapa_t = l.etapa_t || { [l.etapa]: l.creado };
   if (l.responsable && !l.responsable_id) l.responsable_txt = l.responsable;
   return l;
@@ -216,11 +213,11 @@ const SECRET = () => process.env.CRM_SECRET || process.env.CRM_PASSWORD || 'dev-
 const sign = v => crypto.createHmac('sha256', SECRET()).update(v).digest('hex');
 export function sessionCookie(u) {
   const v = u.id + '.' + (Date.now() + 30 * 864e5) + '.' + (u.sv || 0); const s = v + '.' + sign(v);
-  return `chg_crm=${s}; Path=/; HttpOnly; ${LOCAL ? '' : 'Secure; '}SameSite=Lax; Max-Age=${30 * 86400}`;
+  return `crm_ses=${s}; Path=/; HttpOnly; ${LOCAL ? '' : 'Secure; '}SameSite=Lax; Max-Age=${30 * 86400}`;
 }
-export const LOGOUT = `chg_crm=; Path=/; HttpOnly; ${LOCAL ? '' : 'Secure; '}SameSite=Lax; Max-Age=0`;
+export const LOGOUT = `crm_ses=; Path=/; HttpOnly; ${LOCAL ? '' : 'Secure; '}SameSite=Lax; Max-Age=0`;
 export function sessionUser(req, db) {
-  const m = /(?:^|;\s*)chg_crm=([a-z0-9_-]+)\.(\d+)\.(\d+)\.([a-f0-9]{64})/i.exec(req.headers.cookie || '');
+  const m = /(?:^|;\s*)crm_ses=([a-z0-9_-]+)\.(\d+)\.(\d+)\.([a-f0-9]{64})/i.exec(req.headers.cookie || '');
   if (!m || Number(m[2]) < Date.now()) return null;
   const a = Buffer.from(sign(`${m[1]}.${m[2]}.${m[3]}`)), b = Buffer.from(m[4]);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
@@ -239,7 +236,6 @@ export function setEtapa(l, e, autor) {
 export function findDup(db, tel, mail) {
   return db.leads.find(l => (tel && l.telefono === tel) || (mail && l.email && l.email === mail));
 }
-const CAL = ['uso', 'plazo', 'pago', 'presupuesto', 'visita', 'sueno', 'conoce_tongoy', 'escucho_tongoy', 'conoce_playa', 'conoce_changanal'];
 // Crea un lead o, si ya existe por teléfono o email, suma el nuevo contacto a su ficha. Devuelve { lead, nuevo }.
 export function upsertLead(db, d, { canal = 'otro', autor, txt } = {}) {
   const now = new Date().toISOString();
@@ -249,6 +245,7 @@ export function upsertLead(db, d, { canal = 'otro', autor, txt } = {}) {
     fixLead(dup);
     if (!dup.telefono && tel) dup.telefono = tel; if (!dup.email && mail) dup.email = mail;
     if (!dup.nombre && d.nombre) dup.nombre = clean(d.nombre, 80);
+    if (!dup.rut && d.rut) dup.rut = clean(d.rut, 14); if (!dup.comuna && d.comuna) dup.comuna = clean(d.comuna, 40);
     CAL.forEach(k => { if (d[k]) dup[k] = clean(d[k], 40); });
     if (d.respuestas) dup.respuestas = { ...(dup.respuestas || {}), ...d.respuestas };
     Object.assign(dup, score(dup));
@@ -261,7 +258,7 @@ export function upsertLead(db, d, { canal = 'otro', autor, txt } = {}) {
   }
   const l = fixLead({
     id: newId(), creado: now, etapa: 'nuevo', canal, canales: [canal],
-    nombre: clean(d.nombre, 80), telefono: tel, email: mail, rut: clean(d.rut, 14),
+    nombre: clean(d.nombre, 80), telefono: tel, email: mail, rut: clean(d.rut, 14), comuna: clean(d.comuna, 40),
     ...Object.fromEntries(CAL.map(k => [k, clean(d[k], 40)])),
     respuestas: d.respuestas || undefined, mensaje: clean(d.mensaje, 1000) || undefined,
     origen: d.origen || {}, campana: clean(d.campana || d.origen?.utm_campaign, 80),

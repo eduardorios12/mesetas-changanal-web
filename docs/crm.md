@@ -12,7 +12,9 @@ Entra en `/crm`. La primera vez pide crear la cuenta de administrador con la cla
 | Tareas | Mis tareas o las del equipo: atrasadas, hoy, próximas. Las de WhatsApp traen el mensaje listo para enviar con un clic |
 | Agenda | Calendario de visitas y tareas |
 | Cotizaciones | Inventario de los 6 sitios, cotizaciones con número correlativo (MC-AAAA-NNN), estados, aprobación de descuentos, link para el cliente con aviso cuando la abre |
-| Reportes | Equipo (tiempo de primera respuesta, actividades, visitas, cotizaciones, ventas, conversión), campañas y canales (costo por lead, visita y venta), embudo y motivos de pérdida |
+| Reportes | Equipo, campañas y canales, **embudos** (por canal, campaña o temperatura, más el embudo de marketing con costo por paso), **proyecciones** (meta de 5 sitios, pipeline ponderado, ventas esperadas por mes, escenarios, leads e inversión que faltan) y **puntos de contacto** (toques por lead, hasta la visita y hasta reservar, mezcla de canales, qué toque acerca la visita, leads que se enfrían) |
+| Análisis de marketing | Métricas de Meta Ads, GA4 y Clarity (a mano, CSV o conectores) cruzadas con lo que pasa en el CRM |
+| Simulador | Crédito directo, hipotecario y contado en UF y pesos con la UF del día |
 | Automatización | Reglas de seguimiento y plantillas de WhatsApp y correo |
 | Configuración | Usuarios y roles, sitios y precios, condiciones de pago, campañas e inversión, asignación por turno, integraciones |
 
@@ -47,3 +49,14 @@ Todo vive en un documento JSON privado en Vercel Blob (`crm/db.json`), con escri
 
 ## Desarrollo local
 `CRM_LOCAL_DB=/tmp/db.json CRM_PASSWORD=algo` guarda en un archivo en vez de Blob.
+
+## Versión matriz completa (dic 2026, cuenta nueva de Vercel)
+El motor del CRM es el mismo de los CRM de La Quebradilla y Miradores de Polcura (los datos de cada proyecto siguen separados), con lo propio de Changanal en `api/_proyecto.js` y mejoras nuevas:
+
+- **Centro de avisos (🔔 arriba)**: clientes nuevos, WhatsApp entrante, «volvió a contactar», cotización o brochure abiertos, visitas de hoy y mañana, tareas atrasadas, reservas por vencer y cotizaciones por aprobar.
+- **Avisos push al celular**: cliente nuevo a todo el equipo que lo puede ver; y al responsable, las **señales de interés** (abrió la cotización, abrió el brochure, volvió a dejar sus datos). Se activan en Configuración › Mi cuenta › Activar avisos (iPhone: con el CRM agregado a inicio).
+- **Puntos de contacto**: en cada ficha, el recorrido del cliente (equipo → cliente y cliente → equipo) y su último contacto; en Reportes, el análisis de toques. El brochure personal deja registro cuando el cliente lo abre.
+- **Proyecciones** y **embudos** en Reportes (ver tabla). La meta comercial (5 sitios) está en `PROYECTO.meta`.
+- **Ningún lead se pierde**: cada envío de la landing, la planilla de Meta o integraciones se guarda antes de procesarse (`api/_entradas.js`) y se reintenta solo si la base estaba ocupada. El estado se ve en Configuración › Integraciones.
+- **Firma institucional en los correos** (Configuración › Firma de correos), **recuperación de acceso** (`/api/recuperacion`), **respaldo completo y mudanza** (Configuración, solo admin).
+- **Leads de Meta**: por planilla (Configuración › Integraciones › «Copiar script», o `docs/apps-script-meta-a-crm.js`) o directo por webhook `/api/hook?a=meta` con `META_VERIFY_TOKEN` y `META_PAGE_TOKEN`. Las respuestas del formulario instantáneo se traducen a puntaje con `MAPEO` en `api/_proyecto.js`.
