@@ -74,6 +74,8 @@ export function normalizarExterno(d) {
   const lower = Object.fromEntries(Object.keys(d).map(k => [nk(k), k]));
   const get = (...ks) => { for (const k of ks) { const o = lower[k]; if (o && d[o] != null && String(d[o]).trim()) return d[o]; } return undefined; };
   d.nombre = d.nombre || get('nombre', 'nombre_completo', 'full_name', 'nombre_y_apellido', 'name') || [get('first_name', 'nombre_de_pila'), get('last_name', 'apellido')].filter(Boolean).join(' ') || undefined;
+  const ape = get('apellido', 'apellidos', 'last_name');
+  if (ape && d.nombre && !String(d.nombre).toLowerCase().includes(String(ape).toLowerCase())) d.nombre = d.nombre + ' ' + ape; // Meta: «nombre» + «apellido» separados
   d.telefono = d.telefono || get('telefono', 'teléfono', 'phone_number', 'phone', 'número_de_teléfono', 'celular', 'whatsapp');
   d.email = d.email || get('email', 'correo', 'correo_electrónico', 'correo_electronico', 'e_mail');
   d.comuna = d.comuna || get('city', 'ciudad', 'comuna');

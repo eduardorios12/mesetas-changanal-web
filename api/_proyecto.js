@@ -84,7 +84,7 @@ export const MAPEO = [
   { k: 'conoce_tongoy', p: /conoces tongoy|has ido a tongoy|tongoy/, r: [[/seguido|siempre|frecuente/, 'seguido'], [/alguna vez|una vez|^si/, 'alguna_vez'], [/^no|nunca|todavia no/, 'no']] },
   { k: 'sueno', p: /sonaste|sueno|frente al mar/, r: [[/siempre/, 'si_siempre'], [/^si|alguna/, 'si'], [/^no|no tanto/, 'no']] },
   { k: 'uso', p: /para que|imaginas|uso|buscas/, r: [[/vivir|todo el ano/, 'vivir'], [/segunda|descanso|vacaciones|fin de semana|veraneo/, 'segunda_vivienda'], [/inversion|invertir|plusvalia/, 'inversion']] },
-  { k: 'plazo', p: /cuando|plazo|concretar/, r: [[/0 a 3|proximos 3|1 a 3|ya|inmediato|lo antes/, '0-3'], [/3 a 6|3 y 6/, '3-6'], [/6 a 12|6 y 12|este ano|un ano/, '6-12'], [/mirando|explorando|sin apuro|no se/, 'explorando']] },
+  { k: 'plazo', p: /cuando|plazo|concretar/, r: [[/0 a 3|proximos 3|1 a 3|ya|inmediato|lo antes/, '0-3'], [/3 a 6|3 y 6/, '3-6'], [/6 a 12|6 y 12|este ano|un ano/, '6-12'], [/mirando|explorando|sin apuro|no se|mas adelante|adelante/, 'explorando']] },
   { k: 'pago', p: /pagar|financiar|forma de pago|financiamiento/, r: [[/contado|ahorro|recursos propios/, 'contado'], [/hipotecario|banco/, 'credito_hipotecario'], [/directo|cuotas|pie/, 'financiamiento_directo'], [/vend/, 'venta_propiedad'], [/no lo|no se|aun no|por definir/, 'no_se']] },
   { k: 'presupuesto', p: /presupuesto|inversion de|cuanto/, r: [[/mas de 80|sobre 80|\+ ?80/, 'mas_80'], [/60 a 80|60 y 80/, '60_80'], [/hasta 60|menos de 60/, 'hasta_60'], [/definir|no se/, 'por_definir']] },
   { k: 'visita', p: /visit|conocer el proyecto|venir/, r: [[/fin de semana|esta semana/, 'este_fin_de_semana'], [/proxima semana/, 'proxima_semana'], [/este mes|durante|mes/, 'este_mes'], [/video|online|llamada/, 'videollamada']] },
