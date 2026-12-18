@@ -53,7 +53,15 @@ def hero(img, h1, lead):
 <div class="hero-box"><h1>{h1}</h1><p>{lead}</p></div><a class="btn" href="#contacto">Escribenos</a></div>
 <a class="down" href="#main" aria-label="Bajar"></a></section>'''
 
-HEAD = '''<!doctype html><html lang="es"><head><meta charset="utf-8">
+HEAD = '''<!doctype html><html lang="es"><head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':
+new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+}})(window,document,'script','dataLayer','GTM-5WFGT9RP');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
 <meta name="description" content="Mesetas Changanal: proyecto de parcelas y ecoturismo frente al mar, sobre una terraza geológica de Playa Grande, Tongoy, Región de Coquimbo.">
@@ -61,7 +69,12 @@ HEAD = '''<!doctype html><html lang="es"><head><meta charset="utf-8">
 <link rel="icon" href="/u/2024/01/favicon114.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,300;0,400;0,700;1,300&family=Open+Sans:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css"></head><body>'''
+<link rel="stylesheet" href="/styles.css"></head><body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5WFGT9RP"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+'''
 
 def header(active):
     nav = "".join(f'<a href="{h}"{" class=on" if h == active else ""}>{n}</a>' for h, n in NAV)
