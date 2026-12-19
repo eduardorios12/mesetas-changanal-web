@@ -6,6 +6,9 @@ import { hist, lastTouch, setEtapa, userName, ROLES } from './_db.js';
 import { reprogramar } from './_coach.js';
 import { PROYECTO } from './_proyecto.js';
 import { correoCliente } from './_firma.js';
+import { armar as armarCorreo } from './_correos.js';
+// Plantillas de correo que salen con la gráfica de Changanal y personalizadas (api/_correos.js).
+const CORREO_PERS = { em_bienvenida: 'primero', em_cotizacion: 'cotizacion', em_seguimiento: 'seguimiento' };
 
 const MAPS = PROYECTO.mapa;
 export const TRIGGERS = {
@@ -129,7 +132,13 @@ function exec(db, l, r, p, ctx = {}) {
     }
     case 'email': {
       if (!plant || !l.email || !texto || yaEnviado(l, k, plant)) break;
-      if (process.env.RESEND_API_KEY) { marcar(l, k, plant); fx.push({ kind: 'email', lead: l.id, to: l.email, subject: render(plant.asunto, v), ...correoCliente(render(texto, v), { brochure: v.brochure, empresa: db.config.empresa }), label: plant.nombre, plant: plant.id, bro, replyTo: db.users.find(u => u.id === l.responsable_id)?.email }); }
+      if (process.env.RESEND_API_KEY) {
+        marcar(l, k, plant);
+        const tp = CORREO_PERS[plant.id], replyTo = db.users.find(u => u.id === l.responsable_id)?.email;
+        let m = null; try { m = tp ? armarCorreo(db, l, tp) : null; } catch { m = null; }
+        if (m) fx.push({ kind: 'email', lead: l.id, to: l.email, subject: m.asunto, text: m.text, html: m.html, label: plant.nombre, plant: 'mail_' + m.tipo, bro: m.brochure, replyTo });
+        else fx.push({ kind: 'email', lead: l.id, to: l.email, subject: render(plant.asunto, v), ...correoCliente(render(texto, v), { brochure: v.brochure, empresa: db.config.empresa }), label: plant.nombre, plant: plant.id, bro, replyTo });
+      }
       break;
     }
     case 'tarea': {

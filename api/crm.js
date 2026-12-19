@@ -2,7 +2,8 @@
 import { ETAPAS, ETAPA_N, CANALES, LABEL, lbl, json, body, clean, qp, score, normTel, normMail, rid, today, addDays, INTEG, sendEmail, sendBrochure, brochureKey, ufHoy, aplicarUf } from './_lib.js';
 import { load, tx, NOWRITE, ROLES, can, perms, canSee, canEdit, pubUser, hashPw, checkPw, checkMaster, sessionCookie, LOGOUT, sessionUser, hist, setEtapa, upsertLead, fixLead, userName } from './_db.js';
 import { fire, tick, runFx, applyFxLog, TRIGGERS, ACCIONES, CONDICIONES, vars, render } from './_auto.js';
-import { priorities, pautaDia, consejo, aiOn, MODEL } from './_coach.js';
+import { priorities, pautaDia, consejo, aiOn, MODEL, ask } from './_coach.js';
+import { armar, tipos as correoTipos, recomendado as correoRec, pedidoIA, TIPOS as CORREO_TIPOS } from './_correos.js';
 import { PROYECTO, PANTALLA, CAL } from './_proyecto.js';
 import { planillaScript } from './_planilla.js';
 import { contarPendientes } from './_entradas.js';
@@ -320,7 +321,8 @@ export default async function handler(req, res) {
           if (d.via === 'email') {
             if (!q.cliente.mail && !l.email) throw new E(400, 'El cliente no tiene email');
             const v = vars(db, l, { quote: q }); const p = db.config.plantillas.find(x => x.id === 'em_cotizacion');
-            push([{ kind: 'email', lead: l.id, to: q.cliente.mail || l.email, subject: render(p?.asunto, v), ...correoCliente(render(p?.texto, v), { brochure: v.brochure, empresa: db.config.empresa }), label: 'Cotización ' + q.num, replyTo: me.email }]);
+            const m = armar(db, l, 'cotizacion');
+            push([{ kind: 'email', lead: l.id, to: q.cliente.mail || l.email, subject: m.asunto || render(p?.asunto, v), text: m.text, html: m.html, label: 'Cotización ' + q.num, plant: 'mail_cotizacion', replyTo: me.email }]);
           }
         } else {
           q.estado = e; q.historial.push({ t: now, txt: `${e[0].toUpperCase() + e.slice(1)} (${me.nombre})` });
@@ -449,9 +451,43 @@ export default async function handler(req, res) {
       const r = await reintentarPendientes(100);
       return json(res, 200, { ok: true, ...r, pendientes: await contarPendientes() });
     }
+    // ---------- correos personalizados (api/_correos.js) ----------
+    if (a === 'correo') {
+      const l = db.leads.find(x => x.id === d.id); if (!l || !canSee(me, l)) deny();
+      const m = armar(db, l, d.tipo, { nota: clean(d.nota, 1200), asunto: clean(d.asunto, 150) });
+      return json(res, 200, { ok: true, ...m, tipos: correoTipos(db, l), recomendado: correoRec(db, l), to: l.email || '', resend: INTEG().email });
+    }
+    if (a === 'correo_ia') {
+      const l = db.leads.find(x => x.id === d.id); if (!l || !canEdit(me, l)) deny();
+      const t = await ask({ system2: 'Ahora escribes el párrafo personal de un correo de ventas, no le hablas al vendedor.', messages: [{ role: 'user', content: pedidoIA(db, l, d.tipo) }], notas: db.config.coach_notas, max: 700 });
+      return json(res, 200, { ok: true, nota: t.replace(/^\s*(>\s*)?["“]?|["”]?\s*$/g, '').trim() });
+    }
+    if (a === 'correo_enviar') {
+      const l0 = db.leads.find(x => x.id === d.id); if (!l0 || !canEdit(me, l0)) deny();
+      if (!l0.email) throw new E(400, 'Este cliente no tiene email: agrégalo en «Datos y visita».');
+      const m = armar(db, l0, d.tipo, { nota: clean(d.nota, 1200), asunto: clean(d.asunto, 150) });
+      const viaCrm = d.via === 'crm';
+      if (viaCrm) {
+        const s = await sendEmail({ to: l0.email, subject: m.asunto, text: m.text, html: m.html, replyTo: me.email });
+        if (s === 'off') return json(res, 200, { ok: false, error: 'Para enviar desde el CRM falta conectar el correo (RESEND_API_KEY y dominio verificado). Mientras, usa «Copiar correo» y pégalo en Gmail.' });
+      }
+      const nom = (CORREO_TIPOS.find(t => t.id === m.tipo) || {}).nombre || m.tipo;
+      const r = await commit((db2, push) => {
+        const l = db2.leads.find(x => x.id === d.id); if (!l) throw new E(404, 'No existe');
+        hist(l, 'email', `Correo personalizado «${nom.replace(/^\d+ · /, '')}»${viaCrm ? ' enviado desde el CRM' : ' enviado desde el correo del vendedor'}`, me.nombre);
+        const h = l.historial.at(-1); h.plant = 'mail_' + m.tipo; if (m.brochure) h.bro = true;
+        firstContact(l, me); if (l.etapa === 'nuevo') { setEtapa(l, 'contactado', me.nombre); push(fire(db2, l, 'etapa')); }
+        l.actualizado = new Date().toISOString();
+        return { lead: l, tipos: correoTipos(db2, l), recomendado: correoRec(db2, l) };
+      });
+      return json(res, 200, { ok: true, ...r });
+    }
     if (a === 'firma') return json(res, 200, { ok: true, html: firmaHtml(db.config.empresa), text: firmaTexto(db.config.empresa) });
     if (a === 'correo_muestra') {
       const p = db.config.plantillas.find(x => x.id === 'em_bienvenida') || db.config.plantillas.find(x => x.canal === 'email');
+      // Muestra del primer correo personalizado (gráfica Changanal) con un cliente de ejemplo que vino de la landing.
+      const ej = { id: 'sin-guardar', nombre: 'Cliente', responsable_id: me.id, canal: 'web', uso: 'segunda_vivienda', plazo: '3-6', pago: 'financiamiento_directo', historial: [], notas: [], tareas: [] };
+      try { const m = armar(db, ej, 'primero'); return json(res, 200, { ok: true, asunto: m.asunto, html: m.html, text: m.text }); } catch (e) { console.error('correo_muestra', e.message); }
       const v = vars(db, { id: 'sin-guardar', nombre: 'Cliente', responsable_id: me.id });
       return json(res, 200, { ok: true, asunto: render(p?.asunto, v), ...correoCliente(render(p?.texto, v), { brochure: v.brochure, empresa: db.config.empresa }) });
     }
@@ -460,8 +496,10 @@ export default async function handler(req, res) {
       // Muestra de un correo a cliente (bienvenida con brochure en PDF y firma), con datos de ejemplo.
       const p = db.config.plantillas.find(x => x.id === 'em_bienvenida') || db.config.plantillas.find(x => x.canal === 'email');
       const ej = { id: 'sin-guardar', nombre: (me.nombre || 'Cliente') + ' (prueba)', responsable_id: me.id };
-      const v = vars(db, ej), c = correoCliente(render(p?.texto || 'Si lees esto, los correos del CRM funcionan.', v), { brochure: v.brochure, empresa: db.config.empresa });
-      const r = await sendEmail({ to: me.email, subject: `Prueba del CRM ${PROYECTO.corto}: ${render(p?.asunto || 'correo a cliente', v)}`, ...c });
+      let c, asunto;
+      try { const m = armar(db, { ...ej, canal: 'web', uso: 'segunda_vivienda', plazo: '3-6', pago: 'financiamiento_directo', historial: [], notas: [], tareas: [] }, 'primero'); c = { text: m.text, html: m.html }; asunto = m.asunto; }
+      catch { const v = vars(db, ej); c = correoCliente(render(p?.texto || 'Si lees esto, los correos del CRM funcionan.', v), { brochure: v.brochure, empresa: db.config.empresa }); asunto = render(p?.asunto || 'correo a cliente', v); }
+      const r = await sendEmail({ to: me.email, subject: `Prueba del CRM ${PROYECTO.corto}: ${asunto}`, ...c });
       return json(res, 200, { ok: r === 'ok', error: r === 'off' ? 'Falta RESEND_API_KEY en Vercel' : '' });
     }
     return json(res, 400, { ok: false, error: 'accion' });

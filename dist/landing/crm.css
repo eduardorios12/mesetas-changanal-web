@@ -288,3 +288,12 @@ dialog .cotz{margin-bottom:12px}dialog .cz-step{border:1px solid var(--line)}dia
 .tqline li small{margin-left:auto;color:var(--mut);font-size:11px;white-space:nowrap}.tqline li.cli span{color:var(--c5d);font-weight:700}
 .inl{display:flex;align-items:center;gap:8px;font-size:13px}.inl select{width:auto;max-width:320px}
 @media (max-width:860px){.bellw{margin-left:auto}.top #nuevo{margin-left:0}.bellp{position:fixed;left:12px;right:12px;top:64px;width:auto}}
+
+/* correo personalizado */
+.cm{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:18px;align-items:start}.cm-l{display:grid;gap:10px}
+.cm-t{list-style:none;margin:0;padding:0;display:grid;gap:6px}.cm-t button{width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit;font-size:13px}
+.cm-t button.on{border-color:#ff9966;box-shadow:0 0 0 2px rgba(255,153,102,.25)}.cm-t button[disabled]{opacity:.5;cursor:not-allowed}.cm-t small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}
+.cm-b{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.cm-send{border-top:1px solid var(--line);padding-top:10px}
+.cm-r iframe{width:100%;height:72vh;border:1px solid var(--line);border-radius:8px;background:#eef2f4}
+@media (max-width:760px){.cm{grid-template-columns:1fr}.cm-r iframe{height:60vh}}
+.cm-t{padding-left:0!important}.cm-t li{margin:0!important;padding:0!important;list-style:none}
