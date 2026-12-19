@@ -210,7 +210,20 @@
     });
   }
   // Franja en Inicio mientras los avisos no estén activos en este dispositivo (se puede cerrar).
+  // La primera vez que alguien entra en un dispositivo, el CRM le ofrece solo activar las campanitas (un toque).
+  function pushPedir() {
+    if (ls.get('push_pedido') || ($('#dlg') && $('#dlg').open)) return;
+    pushEstado().then(st => {
+      if (st !== 'inactivo' && st !== 'instalar') return;
+      ls.set('push_pedido', 1);
+      if (st === 'instalar') return avisosIphone();
+      const d = modal('<h2>🔔 Activa las campanitas</h2><p>Así te avisamos al instante en este dispositivo cada vez que entra un cliente nuevo para ' + esc(PRY().nombre) + ', aunque tengas el CRM cerrado.</p><p>Toca <b>Activar</b> y luego <b>Permitir</b>.</p><p><button class="btn" id="ppOn">Activar avisos</button> <button class="lnk" id="ppNo">Ahora no</button></p>');
+      $('#ppOn', d).onclick = () => pushActivar().then(() => closeModal());
+      $('#ppNo', d).onclick = () => { closeModal(); toast('Puedes activarlos cuando quieras en Configuración › Mi cuenta', 4000); };
+    });
+  }
   function pushBanner(m) {
+    pushPedir();
     const box = $('#pushBan', m); if (!box || ls.get('push_no')) return;
     pushEstado().then(st => {
       if (st === 'activo' || st === 'nosoporta' || st === 'bloqueado') return;
