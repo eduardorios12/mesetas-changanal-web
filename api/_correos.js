@@ -12,6 +12,7 @@ import { yaTieneBrochure } from './_auto.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const N = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const WA_EJECUTIVO = 'Conversar con un ejecutivo';
 const COL = { naranjo: '#ff9966', grafito: '#2b2e35', txt: '#3d3f45', mute: '#8d8d8d', fondo: '#eef2f4', arena: '#f7f4ef', azul: '#2f7fb3' };
 const FONT = "Lato,'Helvetica Neue',Helvetica,Arial,sans-serif";
 const cap = w => w ? w.charAt(0).toLocaleUpperCase('es-CL') + w.slice(1).toLocaleLowerCase('es-CL') : '';
@@ -115,7 +116,7 @@ function contenido(tipo, c) {
         { k: 'p', s: `Te preparamos un *brochure personal* con tus respuestas, los sitios disponibles y las formas de pago${c.yaBrochure ? ' (te lo dejo de nuevo por si no lo tienes a mano)' : ''}:` },
         { k: 'btn', url: c.brochure, label: 'Descargar mi brochure (PDF)' },
         { k: 'p', s: '¿Qué te gustaría saber primero: ubicación, tamaños, precios o formas de pago? Respóndeme este correo o escríbeme por WhatsApp y te envío lo que necesites.' },
-        { k: 'btn2', url: waTxt(c, `Hola, soy ${n}. Recibí el correo de Mesetas Changanal y quiero saber más.`), label: 'Escribir por WhatsApp' },
+        { k: 'wa', url: waTxt(c, `Hola, soy ${n}. Recibí el correo de Mesetas Changanal y quiero conversar con un ejecutivo.`) },
         { k: 'p', s: 'Un saludo,' }],
     };
   }
@@ -129,7 +130,7 @@ function contenido(tipo, c) {
         { k: 'h2', s: '¿Y cómo se *paga*?' }, { k: 'p', s: pagoTxt(l) },
         { k: 'info', rows: [['Precio', `desde *${CORREO.oferta.desde}* de pesos`], ['Financiamiento', 'pie 20% + cuotas con *crédito directo*, flexible según cada caso'], ['Disponibles', `quedan *${CORREO.oferta.sitios} sitios*`]] },
         { k: 'p', s: '¿Qué te gustaría saber: ubicación, tamaños, precios o formas de pago? Cuéntame y te envío la información.' },
-        { k: 'btn', url: waTxt(c, `Hola, soy ${n}. Quiero saber más de Changanal.`), label: 'Conversemos por WhatsApp' },
+        { k: 'wa', url: waTxt(c, `Hola, soy ${n}. Quiero conversar con un ejecutivo de Mesetas Changanal.`) },
         { k: 'link', url: c.brochure, label: 'Ver mi brochure personal (PDF)' }, { k: 'p', s: 'Un saludo,' }],
     };
   }
@@ -145,7 +146,8 @@ function contenido(tipo, c) {
       B: [{ k: 'p', s: `Hola ${n}:` }, ...nota, { k: 'p', s: intro },
         { k: 'info', rows: [['Dónde', PROYECTO.sala || 'Sala de ventas'], ['Cuánto dura', 'alrededor de 1 hora, recorriendo los sitios disponibles'], ['Qué traer', 'ropa cómoda y ganas de mirar lejos']] },
         { k: 'btn', url: waTxt(c, agendada ? `Hola, soy ${n}. Confirmo mi visita a Changanal.` : `Hola, soy ${n}. Quiero agendar mi visita a Changanal.`), label: agendada ? 'Confirmar por WhatsApp' : 'Agendar mi visita' },
-        { k: 'link', url: PROYECTO.mapa, label: 'Ver la ubicación en el mapa' }, banda, { k: 'p', s: 'Un saludo,' }],
+        { k: 'link', url: PROYECTO.mapa, label: 'Ver la ubicación en el mapa' }, banda,
+        { k: 'wa', url: waTxt(c, `Hola, soy ${n}. Quiero conversar con un ejecutivo sobre mi visita a Changanal.`) }, { k: 'p', s: 'Un saludo,' }],
     };
   }
   if (tipo === 'cotizacion') {
@@ -157,7 +159,8 @@ function contenido(tipo, c) {
         { k: 'p', s: `Te envío la cotización formal del sitio *${c.q?.sitio_id || ''}*${s.sector ? ', sector ' + s.sector : ''}. Ahí están el plano, el precio y las alternativas de pago.` },
         { k: 'info', rows: [['Sitio', `${c.q?.sitio_id || ''}${s.sector ? ' · ' + s.sector : ''}`], ...(s.m2 ? [['Superficie', `*${Number(s.m2).toLocaleString('es-CL', { maximumFractionDigits: 0 })} m²*`]] : []), ['Forma de pago', CORREO.pago[l.pago] ? lbl('pago', l.pago) : 'contado, hipotecario o pie 20% + crédito directo'], ...(c.q?.vence ? [['Válida hasta', fLarga(c.q.vence)]] : [])] },
         { k: 'btn', url: c.cot, label: 'Ver mi cotización' },
-        { k: 'p', s: pagoTxt(l) }, { k: 'p', s: '¿Te resuelvo alguna duda? Si quieres, la revisamos juntos por teléfono o en una visita al sitio.' }, { k: 'p', s: 'Un saludo,' }],
+        { k: 'p', s: pagoTxt(l) }, { k: 'p', s: '¿Te resuelvo alguna duda? Si quieres, la revisamos juntos por teléfono o en una visita al sitio.' },
+        { k: 'wa', url: waTxt(c, `Hola, soy ${n}. Quiero conversar con un ejecutivo sobre mi cotización.`) }, { k: 'p', s: 'Un saludo,' }],
     };
   }
   if (tipo === 'seg_cotizacion') {
@@ -169,7 +172,7 @@ function contenido(tipo, c) {
         { k: 'p', s: vista ? `Vi que revisaste la cotización del sitio *${c.q?.sitio_id || ''}*. ¿Te resuelvo alguna duda? Podemos ver juntos la forma de pago que más te acomode.` : `Te escribo por la cotización del sitio *${c.q?.sitio_id || ''}* que te envié. Te la dejo de nuevo por si se te perdió entre los correos.` },
         { k: 'btn', url: c.cot, label: 'Ver mi cotización' }, banda,
         { k: 'p', s: 'Como quedan pocos sitios, si te gusta este te lo puedo dejar *reservado*: la reserva dura 1 mes y en ese tiempo vemos con calma el pie y la promesa.' },
-        { k: 'btn2', url: waTxt(c, `Hola, soy ${n}. Tengo una consulta sobre mi cotización.`), label: 'Conversemos por WhatsApp' }, { k: 'p', s: 'Un saludo,' }],
+        { k: 'wa', url: waTxt(c, `Hola, soy ${n}. Quiero conversar con un ejecutivo sobre mi cotización.`) }, { k: 'p', s: 'Un saludo,' }],
     };
   }
   if (tipo === 'postvisita') {
@@ -181,7 +184,8 @@ function contenido(tipo, c) {
         { k: 'p', s: 'Como quedan los *últimos 5 sitios*, te puedo dejar el tuyo *reservado hoy* para que nadie más lo tome mientras lo decides.' },
         { k: 'info', rows: [['Reserva', 'dura *1 mes*, con comprobante'], ['En ese mes', 'vemos el pie y seguimos con la promesa o la escritura'], ['Financiamiento', 'pie 20% + cuotas con *crédito directo*, flexible según cada caso']] },
         { k: 'btn', url: waTxt(c, `Hola, soy ${n}. Quiero reservar mi sitio en Changanal.`), label: 'Quiero reservar mi sitio' },
-        ...(c.cot ? [{ k: 'link', url: c.cot, label: 'Ver mi cotización' }] : []), { k: 'p', s: 'Un saludo,' }],
+        ...(c.cot ? [{ k: 'link', url: c.cot, label: 'Ver mi cotización' }] : []),
+        { k: 'wa', url: waTxt(c, `Hola, soy ${n}. Quiero conversar con un ejecutivo.`) }, { k: 'p', s: 'Un saludo,' }],
     };
   }
   // seguimiento
@@ -193,7 +197,7 @@ function contenido(tipo, c) {
       { k: 'p', s: perdido ? 'Hace un tiempo conversamos sobre los sitios frente a Playa Grande. Te escribo porque quedan los *últimos 5* y quería saber si sigues buscando tu lugar junto al mar.' : 'Te escribo para saber cómo vas. Sé que una decisión así se toma con calma, así que no quiero apurarte: solo contarte que quedan los *últimos 5 sitios*.' },
       { k: 'difs', d: ['mar', 'comunidad'] }, banda,
       { k: 'p', s: 'Si quieres, te llamo 5 minutos y te cuento lo que necesites. O respóndeme este correo cuando te acomode.' },
-      { k: 'btn', url: waTxt(c, `Hola, soy ${n}. Sigo interesado en Changanal.`), label: 'Conversemos por WhatsApp' },
+      { k: 'wa', url: waTxt(c, `Hola, soy ${n}. Sigo interesado en Changanal y quiero conversar con un ejecutivo.`) },
       { k: 'link', url: c.brochure, label: 'Ver mi brochure personal (PDF)' }, { k: 'p', s: 'Un saludo,' }],
   };
 }
@@ -216,6 +220,10 @@ function html(p, c) {
     if (b.k === 'difs') return `<div style="text-align:center;font-size:0;margin:4px 0 6px">${b.d.map(dif).join('')}</div>`;
     if (b.k === 'btn') return boton(b.url, b.label);
     if (b.k === 'btn2') return boton(b.url, b.label, true);
+    // WhatsApp «Conversar con un ejecutivo» (verde, igual que en la landing y el sitio)
+    if (b.k === 'wa') return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 20px"><tr><td style="border-radius:30px;background:#25d366">` +
+      `<a href="${esc(b.url)}" style="display:inline-block;padding:12px 26px 12px 18px;font-family:${FONT};font-size:15px;font-weight:700;letter-spacing:.3px;color:#ffffff;text-decoration:none">` +
+      `<img src="${IMG}wa-blanco.png" width="20" height="20" alt="" style="display:inline-block;width:20px;height:20px;border:0;vertical-align:middle;margin:-3px 10px 0 0">${esc(WA_EJECUTIVO)}</a></td></tr></table>`;
     if (b.k === 'link') return `<p style="margin:-6px 0 18px;font-family:${FONT};font-size:14px"><a href="${esc(b.url)}" style="color:${COL.naranjo};font-weight:700;text-decoration:none">${esc(b.label)} →</a></p>`;
     if (b.k === 'info') return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 22px;background:${COL.arena};border-radius:8px">` +
       b.rows.map((r, i) => `<tr><td style="padding:${i ? 8 : 16}px 0 ${i === b.rows.length - 1 ? 16 : 8}px 20px;width:34%;font-family:${FONT};font-size:12px;letter-spacing:1px;text-transform:uppercase;color:${COL.mute};vertical-align:top">${esc(r[0])}</td>` +
@@ -258,6 +266,7 @@ function texto(p, c) {
     if (b.k === 'p' || b.k === 'h2') out.push(plano(b.s));
     else if (b.k === 'difs') out.push(b.d.map(k => CORREO.dif[k] && `• ${plano(CORREO.dif[k].t)}: ${CORREO.dif[k].s}`).filter(Boolean).join('\n'));
     else if (b.k === 'btn' || b.k === 'btn2' || b.k === 'link') out.push(`${b.label}:\n${b.url}`);
+    else if (b.k === 'wa') out.push(`${WA_EJECUTIVO} por WhatsApp:\n${b.url}`);
     else if (b.k === 'info') out.push(b.rows.map(r => `${r[0]}: ${plano(r[1])}`).join('\n'));
     else if (b.k === 'banda') out.push(`Últimos ${CORREO.oferta.sitios} sitios, desde ${CORREO.oferta.desde} de pesos (${CORREO.oferta.pago}).`);
   });
