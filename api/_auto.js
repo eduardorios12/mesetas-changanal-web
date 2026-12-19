@@ -43,6 +43,8 @@ const autos = db => (db.config.automatizaciones || []).filter(r => r.activa);
 // Contacto real con el cliente (no automático): llamadas, actividades, mensajes que él escribe, visitas.
 const CONTACTO = ['actividad', 'whatsapp_in', 'llamada', 'visita', 'reingreso'];
 const huboContacto = (l, desde) => (l.historial || []).some(x => !x.auto && x.t > desde && CONTACTO.includes(x.tipo));
+// Todo WhatsApp que nombra el brochure lleva su link (pedido del dueño: que sea fácil de enviar).
+export const conLinkBrochure = (msg, url) => !url || !/brochure/i.test(msg) || /\/api\/brochure|\/brochure\/[\w-]+\.pdf/.test(msg) ? msg : `${msg.trimEnd()}\nBrochure: ${url}`;
 export const llevaBrochure = p => /\{\{\s*brochure\s*\}\}/.test(p?.texto || '');
 // Fecha (ISO) en que el lead recibió el brochure por cualquier vía: WhatsApp (API, tarea o a mano), correo,
 // o una actividad o nota del vendedor que lo menciona. null si nunca.
@@ -103,7 +105,7 @@ function exec(db, l, r, p, ctx = {}) {
   const ctxk = claveDe(r, l, ctx), k = (p.plantilla || '') + (ctxk ? '@' + ctxk : '');
   // Mensaje con brochure a quien ya lo tiene: va la versión sin brochure, o no va.
   let texto = plant?.texto || '', bro = llevaBrochure(plant);
-  if (plant && bro && yaTieneBrochure(db, l)) {
+  if (plant && bro && p.accion !== 'whatsapp' && yaTieneBrochure(db, l)) {
     bro = false; texto = plant.sinBrochure || '';
     if (!texto && !yaEnviado(l, k, plant)) { marcar(l, k, plant); hist(l, 'auto', `${r.nombre}: no se envió «${plant.nombre}» porque ya recibió el brochure`); }
   }
@@ -124,7 +126,7 @@ function exec(db, l, r, p, ctx = {}) {
     case 'whatsapp': {
       if (!plant || !l.telefono || !texto || yaEnviado(l, k, plant)) break;
       marcar(l, k, plant);
-      const msg = render(texto, v);
+      const msg = conLinkBrochure(render(texto, v), v.brochure);
       // La plantilla de Meta lleva su propio texto: solo se usa si el mensaje va completo.
       if (plant.meta && process.env.WHATSAPP_TOKEN && texto === plant.texto) fx.push({ kind: 'wa', lead: l.id, tel: l.telefono, template: plant.meta, params: [v.nombre], label: plant.nombre, plant: plant.id, bro });
       else l.tareas.push({ id: rid(4), tipo: 'whatsapp', txt: `WhatsApp: ${plant.nombre}`, mensaje: msg, fecha: today(), asignado: l.responsable_id || '', creado: now, plant: plant.id, ...(bro ? { bro: true } : {}), ...tag });

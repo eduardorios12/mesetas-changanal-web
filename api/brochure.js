@@ -239,7 +239,7 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, max-age=3600');
     res.end(Buffer.from(pdf));
     // Punto de contacto: el cliente abrió su brochure personal (no cuenta los robots que arman la vista previa del link).
-    if (id && !/bot|crawl|preview|facebookexternalhit|whatsapp|slack|telegram/i.test(req.headers['user-agent'] || '')) await marcarVista(id).catch(e => console.error('BROCHURE_VISTA', e.message));
+    if (id && !qp(req, 'crm') && !/bot|crawl|preview|facebookexternalhit|whatsapp|slack|telegram/i.test(req.headers['user-agent'] || '')) await marcarVista(id).catch(e => console.error('BROCHURE_VISTA', e.message));
     console.log('BROCHURE', id ? 'crm ' + id : 'web', l.uso || '-', l.pago || '-');
   } catch (e) {
     console.error('BROCHURE_ERROR', e.message);
