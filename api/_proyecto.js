@@ -249,3 +249,51 @@ export const EMAIL_V1 = {
   em_cotizacion: 'Hola {{nombre}}:\n\nTe envío la cotización del sitio {{sitio}}. Puedes verla e imprimirla aquí:\n{{link_cotizacion}}\n\nQuedo atento a tus preguntas.\n\n{{vendedor}}\nMesetas Changanal · {{vendedor_tel}}',
   em_seguimiento: 'Hola {{nombre}}:\n\nQuería saber si pudiste revisar la información de Mesetas Changanal. Quedan pocos sitios disponibles y me encantaría mostrártelos en persona.\n\n{{vendedor}}\nMesetas Changanal · {{vendedor_tel}}',
 };
+
+// ---------- 6. Correos personalizados (api/_correos.js) ----------
+// La gráfica es la de los videos de Changanal: foto azul de Playa Grande, textos en un panel translúcido, palabras
+// clave en naranjo (se marcan con *asteriscos*), la H del logo intacta y nunca fondos negros.
+// Cada correo se arma con: el anuncio del que vino el lead, lo que respondió en el formulario, lo que ya recibió
+// (brochure, cotización, visita) y las notas del vendedor (con IA, si está la llave). Primero se nutre, después se invita.
+const N_ = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export const CORREO = {
+  img: '/img/correo/',                 // fotos del correo (dist/img/correo, jpg para que se vean en todos los programas)
+  oferta: { sitios: 5, desde: '$58 millones', pago: 'pie 20% + cuotas con crédito directo' },
+  // Anuncios de Meta (nombre del anuncio, utm_content o lo que diga la nota del formulario). `re` se prueba sobre el texto sin tildes.
+  anuncios: [
+    { id: 'a', nombre: 'No te quedes fuera', re: /quedes fuera|form a\b/, gancho: 'nuestro anuncio *«No te quedes fuera»*. Y es verdad: quedan los *últimos 5 sitios* de Mesetas Changanal y no queremos que te quedes sin el tuyo.', asunto: '{n}, que no te quedes fuera de Playa Grande' },
+    { id: 'b', nombre: 'Desde $58 millones', re: /58 ?millones|desde 58|form b\b/, gancho: 'nuestro anuncio *«Desde $58 millones»*. Sí: un sitio de más de 5.000 m² frente a Playa Grande parte *desde $58 millones de pesos*, con pie de 20% y cuotas con crédito directo.', asunto: '{n}, desde $58 millones frente a Playa Grande' },
+    { id: 'c', nombre: 'Si soñaste', re: /sonaste|si sonaste|form c\b/, gancho: 'nuestro anuncio *«Si soñaste»*. Si alguna vez soñaste con un lugar tuyo *frente al mar*, este correo es para ti.', asunto: '{n}, si soñaste con vivir frente al mar' },
+    { id: 'd', nombre: 'Última oportunidad', re: /ultima oportunidad|form d\b/, gancho: 'nuestro anuncio *«Última oportunidad»*. Es literal: son las *últimas 5 oportunidades* de tener un sitio en Mesetas Changanal.', asunto: '{n}, tu última oportunidad en Playa Grande' },
+    { id: 'e', nombre: 'Frente a la playa', re: /frente a la playa|form e\b/, gancho: 'nuestro anuncio *«Frente a la playa»*. Changanal está *frente a Playa Grande de Tongoy*, una de las playas más largas y limpias de la región.', asunto: '{n}, tu sitio frente a la playa' },
+    { id: 'v1', nombre: '¿Aún no conoces Changanal?', re: /conoces changanal|aun no conoces/, gancho: 'nuestro video *«¿Aún no conoces Changanal?»*. Te lo presentamos: un lugar único en *Playa Grande de Tongoy*.', asunto: '{n}, te presentamos Changanal' },
+    { id: 'v2', nombre: '¿Te imaginas vivir frente al mar?', re: /imaginas vivir|vivir frente al mar/, gancho: 'nuestro video *«¿Te imaginas vivir frente al mar?»*. Aquí no hay que imaginarlo: el mar está *frente a tu sitio*.', asunto: '{n}, ¿te imaginas vivir frente al mar?' },
+    { id: 'v3', nombre: 'Este verano, ¿vuelves a arrendar?', re: /arrendar|este verano/, gancho: 'nuestro video *«Este verano, ¿vuelves a arrendar?»*. La idea es que los próximos veranos sean *en tu propio lugar* frente al mar.', asunto: '{n}, ¿y si este fuera el último verano arrendando?' },
+    { id: 'v4', nombre: '¿Dónde pondrías tu dinero hoy?', re: /plusvalia|pondrias tu dinero|tu dinero/, gancho: 'nuestro video *«¿Dónde pondrías tu dinero hoy?»*. La tierra frente al mar es escasa, y en Playa Grande quedan *solo 5 sitios*.', asunto: '{n}, ¿dónde pondrías tu dinero hoy?' },
+    { id: 'v5', nombre: '¿Sabías que quedan solo 5 sitios?', re: /quedan solo 5|sabias que quedan|ultimos 5|ultimas 5/, gancho: 'nuestro video *«¿Sabías que quedan solo 5 sitios?»*. Así es: quedan los *últimos 5 sitios* frente a Playa Grande.', asunto: '{n}, quedan solo 5 sitios' },
+  ],
+  // Lo que hace distinto a Changanal: foto (dist/img/correo) + título con palabra clave + texto.
+  dif: {
+    mar: { img: 'd-mar.jpg', t: 'Frente al *mar*', s: 'Sitios de 5.000 a 7.800 m² frente a Playa Grande de Tongoy, con vista abierta a la bahía.' },
+    clusters: { img: 'd-clusters.jpg', t: 'Primero el *paisaje*', s: 'Las casas se agrupan en clústeres (hexágonos) para dejar libre la mayor parte del terreno.' },
+    humedal: { img: 'd-humedal.jpg', t: 'Junto al *humedal*', s: 'Un proyecto diseñado con la naturaleza: humedal, aves y vegetación nativa que se cuidan.' },
+    arquitectura: { img: 'd-arquitectura.jpg', t: 'Arquitectura del *lugar*', s: 'Lineamientos de GUN Arquitectos para que cada casa converse con el paisaje.' },
+    comunidad: { img: 'd-comunidad.jpg', t: 'Vida en *comunidad*', s: 'Escala humana, vecinos que comparten la misma idea de vivir frente al mar y cielos oscuros.' },
+    laguna: { img: 'd-laguna.jpg', t: 'Espacios *comunes*', s: 'Laguna, pasarela mirador, jardines, pajarera y espacios de juego para toda la familia.' },
+  },
+  // Frases según lo que respondió en el formulario (claves de LABEL).
+  uso: { vivir: 'un lugar para *vivir todo el año*', segunda_vivienda: 'una *segunda vivienda* para descansar los fines de semana y las vacaciones', inversion: 'una *inversión* segura en tierra frente al mar' },
+  plazo: { '0-3': ', y te gustaría concretarlo *pronto*, en los próximos 3 meses', '3-6': ', y piensas concretarlo en los *próximos 3 a 6 meses*', '6-12': ', y lo ves para *este año*', explorando: ', y estás mirando *con calma*, sin apuro' },
+  pago: {
+    contado: 'Nos dijiste que pagarías *al contado*: el pago contado tiene un beneficio que te detallo en la cotización.',
+    credito_hipotecario: 'Nos dijiste que lo financiarías con *crédito hipotecario*: el pie es de 20% y el resto lo aprueba tu banco. Te acompañamos en el proceso.',
+    financiamiento_directo: 'Nos dijiste que te acomoda el *pie de 20% + cuotas con crédito directo*: es nuestro financiamiento propio, sin banco, y se ajusta a cada caso.',
+    venta_propiedad: 'Nos dijiste que pagarías *vendiendo otra propiedad*: conversemos los plazos para que calcen con tu venta.',
+    no_se: 'Todavía no defines cómo pagarías, y está bien: puedes pagar al contado, con crédito hipotecario o con *pie de 20% + cuotas con crédito directo*, sin banco.',
+  },
+  visita: { este_fin_de_semana: '*este fin de semana*', proxima_semana: 'la *próxima semana*', este_mes: '*este mes*', videollamada: 'por *videollamada*' },
+  tongoy: { no: 'Si todavía no conoces Tongoy, te va a sorprender: una bahía tranquila, aguas transparentes y una de las playas más largas de la región.', alguna_vez: 'Ya estuviste en Tongoy alguna vez: ahora imagínate tener tu propio lugar frente a la bahía.', seguido: 'Tú ya conoces Tongoy y sabes lo que es esta bahía: ahora puedes tener tu propio lugar frente a ella.' },
+  sueno: { si_siempre: 'Nos contaste que *siempre soñaste* con vivir frente al mar. Changanal nació justamente para eso.', si: 'Nos contaste que alguna vez soñaste con vivir *frente al mar*. Changanal nació justamente para eso.' },
+  // Busca el anuncio en el texto del lead (sin tildes, minúsculas).
+  buscarAnuncio(txt) { const t = N_(txt); return this.anuncios.find(a => a.re.test(t)) || null; },
+};

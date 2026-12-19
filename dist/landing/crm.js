@@ -1629,7 +1629,7 @@
       (ed ? '<div class="ds"><div class="acts">' +
         (l.telefono ? '<div class="dd"><button class="btn sm wa" type="button">WhatsApp ▾</button><div class="ddm">' + wa.map(p => '<a target="_blank" rel="noopener" data-wa="' + p.id + '" href="' + waLink(l, fill(p.texto, l)) + '">' + esc(p.nombre) + '</a>').join('') + '<a target="_blank" rel="noopener" data-wa="" href="' + waLink(l) + '">Chat sin plantilla</a></div></div><a class="btn sm line" href="tel:' + esc(l.telefono) + '" id="call">Llamar</a>' : '') +
         (l.email ? '<div class="dd"><button class="btn sm line" type="button">Correo ▾</button><div class="ddm">' + em.map(p => '<a data-em="' + p.id + '" href="mailto:' + esc(l.email) + '?subject=' + encodeURIComponent(fill(p.asunto, l)) + '&body=' + encodeURIComponent(mailBody(p, l)) + '">' + esc(p.nombre) + '</a>').join('') + '</div></div>' : '') +
-        '<button class="btn sm ai" id="bai">✦ Consejo</button><button class="btn sm line" id="bact">Registrar actividad</button><button class="btn sm line" id="btask">+ Tarea</button>' + (can('cotizar') ? '<button class="btn sm dark" id="bcot">Cotizar</button>' : '') + (S.integraciones.whatsapp && l.telefono ? '<button class="btn sm line" id="wapi">Brochure por API</button>' : '') + '</div></div>' : '') +
+        '<button class="btn sm line" id="bmail">✉ Correo personalizado</button><button class="btn sm ai" id="bai">✦ Consejo</button><button class="btn sm line" id="bact">Registrar actividad</button><button class="btn sm line" id="btask">+ Tarea</button>' + (can('cotizar') ? '<button class="btn sm dark" id="bcot">Cotizar</button>' : '') + (S.integraciones.whatsapp && l.telefono ? '<button class="btn sm line" id="wapi">Brochure por API</button>' : '') + '</div></div>' : '') +
       '<div class="ds"><h3>Tareas pendientes</h3>' + taskList(openT(l).map(x => [l, x]), false) + '</div>' +
       (Q.length ? '<div class="ds"><h3>Cotizaciones</h3><ul class="mini">' + Q.map(q => '<li data-quote="' + q.id + '"><span><b>' + esc(q.num) + '</b> · sitio ' + esc(q.sitio_id) + ' · ' + fUF(q.precio_uf) + '</span><small><span class="qe ' + q.estado + '">' + QE[q.estado] + '</span>' + ((q.vistas || []).length ? ' · 👁 ' + q.vistas.length : '') + '</small></li>').join('') + '</ul></div>' : '') +
       '<div class="ds"><h3>Datos y visita</h3><form id="fu" class="f2">' + inp('nombre', 'Nombre', l.nombre) + inp('telefono', 'Teléfono', l.telefono, 'tel') + inp('email', 'Email', l.email, 'email') + inp('rut', 'RUT', l.rut) +
@@ -1654,6 +1654,7 @@
     const call = $('#call'); if (call) call.addEventListener('click', () => setTimeout(() => actModal(l, 'llamada'), 400));
     if ($('#bact')) $('#bact').onclick = () => actModal(l);
     if ($('#bai')) $('#bai').onclick = () => chatModal(l);
+    if ($('#bmail')) $('#bmail').onclick = () => correoModal(l);
     const pr = S.prioridad && S.prioridad[l.id];
     if (pr && pr.siguiente) { const ds = $('#dr .ds'); if (ds) ds.insertAdjacentHTML('afterbegin', '<p class="nextstep"><b>Siguiente paso:</b> ' + esc(pr.siguiente) + (pr.razones.length ? ' <small>· ' + esc(pr.razones.join(' · ')) + '</small>' : '') + '</p>'); }
     if ($('#btask')) $('#btask').onclick = () => taskModal(l);
@@ -1664,6 +1665,44 @@
     const wb = $('#wapi'); if (wb) wb.onclick = () => { wb.disabled = true; api('wa_send', { id: l.id }).then(r => { if (r.ok) { merge(r); toast('Brochure enviado por WhatsApp'); } else toast(r.error || 'No se pudo enviar'); wb.disabled = false; }); };
   }
   document.addEventListener('click', e => { if (!e.target.closest('.dd')) $$('.dd').forEach(x => x.classList.remove('on')); });
+  // Correos personalizados (api/_correos.js): la secuencia según el anuncio, sus respuestas, lo que ya recibió y las notas.
+  function correoModal(l, tipo0) {
+    const st = { tipo: tipo0 || '', nota: '', asunto: '', m: null };
+    const IA = '✦ Escribirlo con IA (usa tus notas)';
+    const d = modal('<h2>✉ Correo personalizado · ' + esc(l.nombre) + '</h2><p class="hint" id="cmsrc"></p>' +
+      '<div class="cm"><div class="cm-l"><ul class="cm-t" id="cmt"></ul>' +
+      '<label>Asunto<input id="cmas" maxlength="150"></label>' +
+      '<label>Párrafo personal <small>(va después del saludo; marca *palabras* para que salgan en naranjo)</small><textarea id="cmno" rows="4" placeholder="Ej.: Me contaste por teléfono que viajas seguido a La Serena…"></textarea></label>' +
+      '<div class="cm-b">' + (S.integraciones.ia ? '<button class="btn sm ai" id="cmia" type="button">' + IA + '</button>' : '') + '<button class="btn sm line" id="cmup" type="button">Actualizar vista</button></div>' +
+      '<div class="cm-b cm-send">' + (l.email ? '<button class="btn sm" id="cmcp" type="button">Copiar correo</button><a class="btn sm line" id="cmmt" href="#">Abrir en mi correo</a>' + (S.integraciones.email ? '<button class="btn sm dark" id="cmsd" type="button">Enviar desde el CRM</button>' : '') + '<button class="lnk" id="cmok" type="button">Ya lo envié: registrar</button>' : '<p class="hint">Este cliente no tiene email. Agrégalo en «Datos y visita» para enviarle el correo.</p>') + '</div>' +
+      (l.email && !S.integraciones.email ? '<p class="hint">Para enviar con un clic desde el CRM falta conectar el correo (RESEND_API_KEY y dominio). Mientras: «Copiar correo», pégalo en un correo nuevo de Gmail a <b>' + esc(l.email) + '</b> y luego «Ya lo envié: registrar».</p>' : '') +
+      '</div><div class="cm-r"><iframe id="cmfr" title="Vista previa del correo"></iframe></div></div>', true);
+    const pedir = () => api('correo', { id: l.id, tipo: st.tipo, nota: st.nota, asunto: st.asunto });
+    const load = () => pedir().then(r => {
+      if (!r.ok) return toast(r.error || 'No se pudo armar el correo');
+      st.m = r; st.tipo = r.tipo; $('#cmas', d).value = r.asunto; $('#cmfr', d).srcdoc = r.html;
+      const f = r.fuente || {};
+      $('#cmsrc', d).innerHTML = 'Viene de: <b>' + esc(f.anuncio ? 'anuncio «' + f.anuncio + '»' + (f.red ? ' en ' + f.red : '') : f.ad ? 'anuncio «' + f.ad + '»' : f.web ? 'landing «Agenda tu visita»' : (S.canales[l.canal] || l.canal || 'sin dato')) + '</b>' + (l.email ? ' · para ' + esc(l.email) : '');
+      $('#cmt', d).innerHTML = r.tipos.map(t => '<li><button type="button" data-ct="' + t.id + '" class="' + (t.id === st.tipo ? 'on' : '') + '"' + (t.ok ? '' : ' disabled title="' + esc(t.motivo) + '"') + '><b>' + esc(t.nombre) + '</b>' + (t.recomendado ? ' <span class="tag ok">toca ahora</span>' : '') + (t.enviado ? ' <span class="tag">enviado ' + fdate(t.enviado) + '</span>' : '') + '<small>' + esc(t.ok ? t.desc : t.motivo) + '</small></button></li>').join('');
+      $$('[data-ct]', d).forEach(b => b.onclick = () => { st.tipo = b.dataset.ct; st.asunto = ''; load(); });
+    });
+    const sync = () => { st.nota = $('#cmno', d).value.trim(); const a = $('#cmas', d).value.trim(); st.asunto = st.m && a === st.m.asunto ? '' : a; };
+    $('#cmup', d).onclick = () => { sync(); load(); };
+    const ia = $('#cmia', d); if (ia) ia.onclick = () => { ia.disabled = true; ia.textContent = '✦ Escribiendo…'; api('correo_ia', { id: l.id, tipo: st.tipo }).then(r => { ia.disabled = false; ia.textContent = IA; if (!r.ok) return toast(r.error || 'La IA no respondió'); $('#cmno', d).value = r.nota; sync(); load(); }); };
+    const registrar = via => { sync(); return api('correo_enviar', { id: l.id, tipo: st.tipo, nota: st.nota, asunto: st.asunto, via }).then(r => { if (!r.ok) { toast(r.error || 'No se pudo', 6000); return false; } merge(r); toast(via === 'crm' ? 'Correo enviado a ' + l.email : 'Correo registrado en el historial'); closeModal(); openLead(l.id); return true; }); };
+    const cp = $('#cmcp', d); if (cp) cp.onclick = () => {
+      sync(); pedir().then(r => {
+        if (!r.ok) return toast(r.error || 'No se pudo');
+        const done = () => toast('Correo copiado. Abre un correo nuevo a ' + l.email + ', pega (Cmd/Ctrl + V) y usa el asunto: ' + r.asunto, 9000);
+        if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([r.html], { type: 'text/html' }), 'text/plain': new Blob([r.text], { type: 'text/plain' }) })]).then(done, () => navigator.clipboard.writeText(r.text).then(done));
+        else if (navigator.clipboard) navigator.clipboard.writeText(r.text).then(done);
+      });
+    };
+    const mt = $('#cmmt', d); if (mt) mt.onclick = e => { e.preventDefault(); sync(); pedir().then(r => { if (r.ok) location.href = 'mailto:' + encodeURIComponent(l.email) + '?subject=' + encodeURIComponent(r.asunto) + '&body=' + encodeURIComponent(r.text); }); };
+    const sd = $('#cmsd', d); if (sd) sd.onclick = () => { if (!confirm('¿Enviar este correo a ' + l.email + '?')) return; sd.disabled = true; registrar('crm').then(ok => { if (!ok) sd.disabled = false; }); };
+    const ok = $('#cmok', d); if (ok) ok.onclick = () => registrar('manual');
+    load();
+  }
   function actModal(l, tipo) {
     const d = modal('<h2>Registrar actividad</h2><p class="hint">' + esc(l.nombre) + '</p><form id="af2" class="f1"><div class="seg wide" id="atype">' + [['llamada', 'Llamada'], ['whatsapp', 'WhatsApp'], ['email', 'Correo'], ['visita', 'Visita'], ['reunion', 'Reunión'], ['otro', 'Otro']].map(x => '<button type="button" data-val="' + x[0] + '" class="' + (x[0] === (tipo || 'llamada') ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>' +
       '<label>Resultado<select name="resultado"><option>Conversamos</option><option>Interesado, quiere visitar</option><option>Pidió más información</option><option>Pidió cotización</option><option>No contesta</option><option>Volver a llamar</option><option>No le interesa</option></select></label>' +

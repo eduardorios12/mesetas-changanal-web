@@ -104,7 +104,7 @@ function proyectoCtx(db) {
 
 // ---------- Claude ----------
 let client;
-async function ask({ system2, messages, notas, effort = 'low', max = 2500 }) {
+export async function ask({ system2, messages, notas, effort = 'low', max = 2500 }) {
   notas = String(notas || '').trim();
   if (!aiOn()) throw Object.assign(new Error('El asistente necesita la llave ANTHROPIC_API_KEY en Vercel'), { code: 503 });
   client = client || new Anthropic({ timeout: 55_000, maxRetries: 1 });
