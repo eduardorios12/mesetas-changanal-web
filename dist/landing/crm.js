@@ -322,7 +322,7 @@
       const l = p[0], x = p[1], late = x.fecha < t || !!x.atrasos;
       return '<li class="' + (late ? 'late' : '') + '" data-lead="' + l.id + '"><button class="chk" data-done="' + l.id + '|' + x.id + '" title="Marcar hecha">✓</button>' +
         '<div><b>' + esc(x.txt) + '</b><small>' + (showLead ? esc(l.nombre) + ' · ' : '') + (late ? 'atrasada' + (x.atrasos ? ' ' + x.atrasos + ' d' : '') + ' · ' : '') + fdia(x.fecha) + (x.hora ? ' ' + x.hora : '') + (x.auto ? ' · automática' : '') + (can('ver_todo') && x.asignado !== S.me.id ? ' · ' + esc(uName(x.asignado) || 'sin asignar') : '') + '</small></div>' +
-        (x.tipo === 'whatsapp' && l.telefono ? '<a class="btn sm wa" target="_blank" rel="noopener" data-wadone="' + l.id + '|' + x.id + '" href="' + waLink(l, x.mensaje || '') + '">Enviar</a>' : x.tipo === 'llamar' && l.telefono ? '<a class="btn sm line" href="tel:' + esc(l.telefono) + '">Llamar</a>' : '') + '</li>';
+        (x.tipo === 'whatsapp' && l.telefono ? '<a class="btn sm wa" target="_blank" rel="noopener" data-wadone="' + l.id + '|' + x.id + '" href="' + waLink(l, conBro(x.mensaje || '', l)) + '">Enviar</a>' : x.tipo === 'llamar' && l.telefono ? '<a class="btn sm line" href="tel:' + esc(l.telefono) + '">Llamar</a>' : '') + '</li>';
     }).join('') + '</ul>';
   }
   function bindTasks(root) {
@@ -1472,10 +1472,10 @@
     });
     close(); return out.join('');
   }
-  function bindCopy(root) {
+  function bindCopy(root, l) {
     $$('.cp', root).forEach(b => b.onclick = e => {
       e.stopPropagation(); const q = b.parentNode.cloneNode(true); q.querySelector('.cp').remove();
-      const txt = q.textContent.trim().replace(/^["“]|["”]$/g, '');
+      const txt = conBro(q.textContent.trim().replace(/^["“]|["”]$/g, ''), l);
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Mensaje copiado')).catch(() => toast('No se pudo copiar'));
     });
   }
@@ -1493,7 +1493,7 @@
     const paint = () => {
       log.innerHTML = H.map((m, i) => '<div class="cm ' + m.role + (m.wait ? ' thinking' : '') + '">' + (m.role === 'assistant' ? md(m.content) + (m.wait || m.err || !VOZ.ok ? '' : '<button type="button" class="oir" data-i="' + i + '" title="Escuchar">🔊 Escuchar</button>') : esc(m.content)) + '</div>').join('') ||
         '<p class="hint">' + (l ? 'Conozco la ficha de ' + esc(l.nombre) + ': respuestas del formulario, tareas, notas, historial y cotizaciones.' : (pteam() ? 'Conozco los leads del equipo' : 'Conozco tus leads') + ' en Contactos (nombre, teléfono, email, etapa, tareas y visitas), el manual de ventas, los sitios y las condiciones de pago.') + '</p>';
-      bindCopy(log); $$('.oir', log).forEach(b => b.onclick = () => VOZ.decir(H[+b.dataset.i].content, true)); log.scrollTop = log.scrollHeight;
+      bindCopy(log, l); $$('.oir', log).forEach(b => b.onclick = () => VOZ.decir(H[+b.dataset.i].content, true)); log.scrollTop = log.scrollHeight;
     };
     paint(); if (!f) return;
     const vz = $('.voz input', box), vs = $('.vozsel', box); vz.onchange = () => { VOZ.set(vz.checked); if (vz.checked) VOZ.unlock(); else VOZ.callar(); };
@@ -1593,6 +1593,15 @@
     const V = { nombre: (l.nombre || '').split(' ')[0], nombre_completo: l.nombre, vendedor: v.nombre, vendedor_tel: v.telefono || S.config.empresa.wa, sitio: q ? q.sitio_id : l.sitio || '', fecha_visita: l.visita_fecha ? new Date(l.visita_fecha + 'T12:00').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }) : '[día]', hora_visita: l.visita_hora || '[hora]', brochure: S.brk && S.brk[l.id] ? location.origin + '/api/brochure?id=' + l.id + '&k=' + S.brk[l.id] : location.origin + (PRY().brochure || '/api/brochure'), mapa: (PRY().mapa || MAPS_DEF), link_cotizacion: q ? qLink(q) : '' };
     return String(txt || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => V[k] == null ? '' : V[k]);
   }
+  // Brochure fácil de enviar (pedido del dueño): todo WhatsApp que nombra el brochure lleva su link.
+  const broLink = l => fill('{{brochure}}', l);
+  function conBro(txt, l) {
+    txt = String(txt || '');
+    if (!l || !/brochure/i.test(txt) || /\/api\/brochure|\/brochure\/[\w-]+\.pdf/.test(txt)) return txt;
+    return txt.replace(/\s+$/, '') + '\nBrochure: ' + broLink(l);
+  }
+  const broWa = l => fill('Hola {{nombre}}, te dejo el brochure de ' + (PRY().nombre || '') + ' con los sitios, el master plan y las formas de pago: {{brochure}} Cualquier duda me escribes por aquí.', l);
+  const broMail = l => mailBody({ texto: 'Hola {{nombre}}:\n\nTe dejo el brochure de ' + (PRY().nombre || '') + ' con los sitios disponibles, el master plan y las formas de pago:\n{{brochure}}\n\nCualquier duda me respondes este correo o me escribes por WhatsApp.\n\nUn saludo,' }, l);
   // Correo desde el CRM (abre el programa de correo): texto de la plantilla + link para descargar el brochure en PDF + firma de ventas.
   function firmaTxt() {
     const E = S.config.empresa || {}, w = String(PRY().web || '').replace(/^https?:\/\//, '');
@@ -1627,8 +1636,12 @@
       '<div class="meta">' + (l.telefono ? '<a href="tel:' + esc(l.telefono) + '">' + esc(l.telefono) + '</a>' : '') + (l.email ? ' · <a href="mailto:' + esc(l.email) + '">' + esc(l.email) + '</a>' : '') + '<br>' + (TEMP[l.temperatura] || '') + ' · ' + (l.puntaje || 0) + ' pts · ' + esc(S.canales[l.canal] || l.canal) + (l.reingresos ? ' · volvió ' + l.reingresos + ' vez/veces' : '') + ' · ingresó ' + fdate(l.creado) + '<br>Responsable: <b>' + esc(uName(l.responsable_id) || 'sin asignar') + '</b>' + (l.primer_contacto ? ' · 1er contacto en ' + hrs((new Date(l.primer_contacto) - new Date(l.creado)) / 36e5) : '') + '</div>' +
       '<div class="stagebar">' + S.etapas.map((e, i) => '<button data-st="' + e + '" class="' + (i < idx && l.etapa !== 'perdido' ? 'done' : '') + (e === l.etapa ? ' cur' : '') + '" title="' + S.etapa_n[e] + '"' + (ed ? '' : ' disabled') + '>' + S.etapa_n[e] + '</button>').join('') + '</div></div>' +
       (ed ? '<div class="ds"><div class="acts">' +
-        (l.telefono ? '<div class="dd"><button class="btn sm wa" type="button">WhatsApp ▾</button><div class="ddm">' + wa.map(p => '<a target="_blank" rel="noopener" data-wa="' + p.id + '" href="' + waLink(l, fill(p.texto, l)) + '">' + esc(p.nombre) + '</a>').join('') + '<a target="_blank" rel="noopener" data-wa="" href="' + waLink(l) + '">Chat sin plantilla</a></div></div><a class="btn sm line" href="tel:' + esc(l.telefono) + '" id="call">Llamar</a>' : '') +
+        (l.telefono ? '<div class="dd"><button class="btn sm wa" type="button">WhatsApp ▾</button><div class="ddm"><a target="_blank" rel="noopener" data-bro="wa" href="' + waLink(l, broWa(l)) + '"><b>📖 Enviar brochure</b></a>' + wa.map(p => '<a target="_blank" rel="noopener" data-wa="' + p.id + '" href="' + waLink(l, conBro(fill(p.texto, l), l)) + '">' + esc(p.nombre) + '</a>').join('') + '<a target="_blank" rel="noopener" data-wa="" href="' + waLink(l) + '">Chat sin plantilla</a></div></div><a class="btn sm line" href="tel:' + esc(l.telefono) + '" id="call">Llamar</a>' : '') +
         (l.email ? '<div class="dd"><button class="btn sm line" type="button">Correo ▾</button><div class="ddm">' + em.map(p => '<a data-em="' + p.id + '" href="mailto:' + esc(l.email) + '?subject=' + encodeURIComponent(fill(p.asunto, l)) + '&body=' + encodeURIComponent(mailBody(p, l)) + '">' + esc(p.nombre) + '</a>').join('') + '</div></div>' : '') +
+        '<div class="dd"><button class="btn sm bro" type="button" title="Enviar su brochure personal">📖 Enviar brochure ▾</button><div class="ddm">' +
+          (l.telefono ? '<a target="_blank" rel="noopener" data-bro="wa" href="' + waLink(l, broWa(l)) + '">Por WhatsApp</a>' : '') +
+          (l.email ? '<a data-bro="mail" href="mailto:' + esc(l.email) + '?subject=' + encodeURIComponent(fill('{{nombre}}, tu brochure de ' + (PRY().nombre || ''), l)) + '&body=' + encodeURIComponent(broMail(l)) + '">Por correo</a>' : '') +
+          '<a href="#" data-bro="copy">Copiar link (para pegarlo donde quieras)</a><a target="_blank" rel="noopener" href="' + esc(broLink(l) + (broLink(l).indexOf('?') > -1 ? '&' : '?') + 'ver=1&crm=1') + '">Ver el PDF</a></div></div>' +
         '<button class="btn sm line" id="bmail">✉ Correo personalizado</button><button class="btn sm ai" id="bai">✦ Consejo</button><button class="btn sm line" id="bact">Registrar actividad</button><button class="btn sm line" id="btask">+ Tarea</button>' + (can('cotizar') ? '<button class="btn sm dark" id="bcot">Cotizar</button>' : '') + (S.integraciones.whatsapp && l.telefono ? '<button class="btn sm line" id="wapi">Brochure por API</button>' : '') + '</div></div>' : '') +
       '<div class="ds"><h3>Tareas pendientes</h3>' + taskList(openT(l).map(x => [l, x]), false) + '</div>' +
       (Q.length ? '<div class="ds"><h3>Cotizaciones</h3><ul class="mini">' + Q.map(q => '<li data-quote="' + q.id + '"><span><b>' + esc(q.num) + '</b> · sitio ' + esc(q.sitio_id) + ' · ' + fUF(q.precio_uf) + '</span><small><span class="qe ' + q.estado + '">' + QE[q.estado] + '</span>' + ((q.vistas || []).length ? ' · 👁 ' + q.vistas.length : '') + '</small></li>').join('') + '</ul></div>' : '') +
@@ -1650,6 +1663,12 @@
     $$('[data-st]').forEach(b => b.onclick = () => setStage(l, b.dataset.st));
     $$('.dd > button').forEach(b => b.onclick = e => { e.stopPropagation(); const open = b.parentNode.classList.contains('on'); $$('.dd').forEach(x => x.classList.remove('on')); if (!open) b.parentNode.classList.add('on'); });
     $$('[data-wa]').forEach(a => a.addEventListener('click', () => { $$('.dd').forEach(x => x.classList.remove('on')); const p = wa.find(x => x.id === a.dataset.wa); setTimeout(() => update(l.id, { evento: { tipo: 'whatsapp', txt: 'WhatsApp: ' + (p ? p.nombre : 'chat'), plantilla: p ? p.id : '' } }, l.etapa === 'nuevo' ? 'Pasó a Contactado' : 'WhatsApp registrado'), 300); }));
+    $$('[data-bro]').forEach(a => a.addEventListener('click', e => {
+      $$('.dd').forEach(x => x.classList.remove('on'));
+      const k = a.dataset.bro;
+      if (k === 'copy') { e.preventDefault(); const u = broLink(l); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Link del brochure copiado'), () => prompt('Copia el link del brochure:', u)); return; }
+      setTimeout(() => update(l.id, { evento: k === 'wa' ? { tipo: 'whatsapp', txt: 'WhatsApp: brochure enviado', plantilla: '' } : { tipo: 'email', txt: 'Correo: brochure enviado' } }, k === 'wa' ? (l.etapa === 'nuevo' ? 'Brochure enviado · pasó a Contactado' : 'Brochure enviado por WhatsApp') : 'Brochure enviado por correo'), 300);
+    }));
     $$('[data-em]').forEach(a => a.addEventListener('click', () => { const p = em.find(x => x.id === a.dataset.em); setTimeout(() => update(l.id, { evento: { tipo: 'email', txt: 'Correo: ' + (p ? p.nombre : '') } }, 'Correo registrado'), 300); }));
     const call = $('#call'); if (call) call.addEventListener('click', () => setTimeout(() => actModal(l, 'llamada'), 400));
     if ($('#bact')) $('#bact').onclick = () => actModal(l);

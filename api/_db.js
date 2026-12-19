@@ -5,9 +5,9 @@ import { put, get, head, list } from '@vercel/blob';
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { ETAPAS, ETAPA_N, CANALES, newId, rid, score, clean, normTel, normMail, today } from './_lib.js';
-import { PROYECTO, SITIOS, PAGO, PLANTILLAS, PB_PLANTILLAS, CAL, MOTIVOS, EMAIL_V1, NUTRI_V3 } from './_proyecto.js';
+import { PROYECTO, SITIOS, PAGO, PLANTILLAS, PB_PLANTILLAS, CAL, MOTIVOS, EMAIL_V1, NUTRI_V3, BRO_V6 } from './_proyecto.js';
 import { ensure as ensureMkt } from './_marketing.js';
-import { vars, render } from './_auto.js';
+import { vars, render, conLinkBrochure } from './_auto.js';
 
 const PATH = 'crm/db.json';
 const LOCAL = process.env.CRM_LOCAL_DB;
@@ -215,6 +215,22 @@ function upgrade(d) {
     c.plantillas = [...prim, ...c.plantillas.filter(y => !ORDEN.includes(y.id))];
     (d.leads || []).forEach(l => (l.tareas || []).forEach(t => { if (!t.hecha && ORDEN.includes(t.plant)) { const pl = c.plantillas.find(y => y.id === t.plant); if (pl) t.txt = `WhatsApp: ${pl.nombre}`; } }));
     c.playbook_v = 6;
+  }
+  if (c.playbook_v < 7) {
+    // Pedido del dueño (19-dic): el brochure tiene que ser fácil de enviar. Los WhatsApp que lo nombran llevan el link
+    // (nutrición 2, nutrición 3, seguimientos) y las tareas pendientes se rehacen con el link.
+    const NUEVAS = [...PLANTILLAS, ...PB_PLANTILLAS];
+    Object.entries(BRO_V6).forEach(([id, viejo]) => { const x = c.plantillas.find(y => y.id === id), n = NUEVAS.find(y => y.id === id); if (x && n && x.texto === viejo) x.texto = n.texto; });
+    (d.leads || []).forEach(l => (l.tareas || []).forEach(t => {
+      if (t.hecha || t.tipo !== 'whatsapp') return;
+      const pl = c.plantillas.find(y => y.id === t.plant);
+      try {
+        const v = vars(d, l);
+        if (pl && /\{\{\s*brochure/.test(pl.texto)) { t.mensaje = render(pl.texto, v); t.bro = true; }
+        if (t.mensaje) t.mensaje = conLinkBrochure(t.mensaje, v.brochure);
+      } catch (e) { console.error('BRO_V7', e.message); }
+    }));
+    c.playbook_v = 7;
   }
   c.campanas = c.campanas || [];
   c.asignacion = c.asignacion || { roles: ['vendedor'], ultimo: '' };
