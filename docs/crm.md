@@ -51,7 +51,7 @@ Todo vive en un documento JSON privado en Vercel Blob (`crm/db.json`), con escri
 `CRM_LOCAL_DB=/tmp/db.json CRM_PASSWORD=algo` guarda en un archivo en vez de Blob.
 
 ## Versión matriz completa (dic 2026, cuenta nueva de Vercel)
-El motor del CRM es el mismo de los CRM de La Quebradilla y Miradores de Polcura (los datos de cada proyecto siguen separados), con lo propio de Changanal en `api/_proyecto.js` y mejoras nuevas:
+El motor del CRM es la matriz compartida (los datos de cada proyecto siguen separados), con lo propio de Changanal en `api/_proyecto.js` y mejoras nuevas:
 
 - **Centro de avisos (🔔 arriba)**: clientes nuevos, WhatsApp entrante, «volvió a contactar», cotización o brochure abiertos, visitas de hoy y mañana, tareas atrasadas, reservas por vencer y cotizaciones por aprobar.
 - **Avisos push al celular**: cliente nuevo a todo el equipo que lo puede ver; y al responsable, las **señales de interés** (abrió la cotización, abrió el brochure, volvió a dejar sus datos). Se activan en Configuración › Mi cuenta › Activar avisos (iPhone: con el CRM agregado a inicio).

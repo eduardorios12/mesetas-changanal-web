@@ -60,8 +60,8 @@ Se mantiene: `api/`, `dist/crm.html`, `dist/crm.webmanifest`, `dist/crm-sw.js`, 
 | `CRM_SECRET` | Texto largo al azar (firma de sesiones y links) |
 | `ANTHROPIC_API_KEY` | Llave de IA propia del proyecto (la carga el dueño) |
 | `INGEST_KEY` | Texto largo al azar: la clave que usa la planilla de Meta para mandar leads |
-| `PUBLIC_URL` | Dirección del CRM, ej. `https://la-quebradilla-web-crm.vercel.app` |
-| `CORS_ORIGINS` | Dominios del sitio externo que mandan leads, ej. `https://www.miradoresdepolcura.cl,https://miradoresdepolcura.cl` |
+| `PUBLIC_URL` | Dirección del CRM, ej. `https://agenda-changanal.vercel.app` |
+| `CORS_ORIGINS` | Dominios del sitio externo que mandan leads, ej. `https://www.changanal.cl,https://changanal.cl` |
 | Opcionales | `GOOGLE_SHEETS_WEBHOOK_URL`, `GOOGLE_SHEETS_SECRET`, `GOOGLE_CHAT_WEBHOOK_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `NOTIFY_EMAIL`, `WHATSAPP_*`, `META_*`, `CRON_SECRET` (ver `integraciones.md` y `crm.md`) |
 
 4. Redeploy. Entrar a `/crm`, crear el administrador con `CRM_PASSWORD` y después los usuarios del equipo.
