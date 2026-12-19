@@ -207,6 +207,15 @@ function upgrade(d) {
     });
     c.playbook_v = 5;
   }
+  if (c.playbook_v < 6) {
+    // En el menú WhatsApp de cada lead la nutrición va primero (antes aparecía «Primer contacto» con la agenda).
+    const ORDEN = ['pb_hola', 'pb_dia1', 'pb_dia4'], NUEVAS = [...PLANTILLAS, ...PB_PLANTILLAS];
+    [...ORDEN, 'wa_bienvenida'].forEach(id => { const x = c.plantillas.find(y => y.id === id), n = NUEVAS.find(y => y.id === id); if (x && n) x.nombre = n.nombre; });
+    const prim = ORDEN.map(id => c.plantillas.find(y => y.id === id)).filter(Boolean);
+    c.plantillas = [...prim, ...c.plantillas.filter(y => !ORDEN.includes(y.id))];
+    (d.leads || []).forEach(l => (l.tareas || []).forEach(t => { if (!t.hecha && ORDEN.includes(t.plant)) { const pl = c.plantillas.find(y => y.id === t.plant); if (pl) t.txt = `WhatsApp: ${pl.nombre}`; } }));
+    c.playbook_v = 6;
+  }
   c.campanas = c.campanas || [];
   c.asignacion = c.asignacion || { roles: ['vendedor'], ultimo: '' };
   c.autor = { nombre: PROYECTO.autor.nombre, lema: PROYECTO.autor.lema, ...(c.autor || {}) }; if (!c.autor.instagram) c.autor.instagram = PROYECTO.autor.instagram;
