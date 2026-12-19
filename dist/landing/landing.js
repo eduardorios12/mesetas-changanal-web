@@ -29,7 +29,7 @@
   src.referrer = document.referrer || '';
 
   // ---- WhatsApp con mensaje prellenado ----
-  var waMsg = 'Hola, vi la página de Mesetas Changanal y quiero información de los últimos 5 sitios.';
+  var waMsg = 'Hola, quiero conversar con un ejecutivo de Mesetas Changanal sobre los últimos 5 sitios.';
   document.querySelectorAll('[data-wa]').forEach(function (a) { a.href = 'https://wa.me/' + CFG.WA + '?text=' + encodeURIComponent(waMsg); });
 
   // ---- Formulario por pasos ----
