@@ -190,7 +190,7 @@
       '<p class="hint">Si ya lo tienes en la pantalla de inicio y no ves el botón, revisa en Ajustes › General › Información que el iPhone tenga iOS 16.4 o superior.</p><p><button class="btn sm" id="avInst">Ver cómo instalar</button></p>');
     $('#avInst', d).onclick = () => instalarModal();
   }
-  const PUSH_TXT = { activo: '✅ Activos en este dispositivo', inactivo: 'Apagados en este dispositivo', bloqueado: '⛔ Bloqueados en este navegador: permítelos en los ajustes del navegador (o del iPhone: Ajustes › Notificaciones › ' + 'Quebradilla)', instalar: 'En iPhone: primero agrega el CRM a la pantalla de inicio', nosoporta: 'Este navegador no permite avisos' };
+  const PUSH_TXT = { activo: '✅ Activos en este dispositivo', inactivo: 'Apagados en este dispositivo', bloqueado: '⛔ Bloqueados en este navegador: permítelos en los ajustes del navegador (o del iPhone: Ajustes › Notificaciones › Changanal)', instalar: 'En iPhone: primero agrega el CRM a la pantalla de inicio', nosoporta: 'Este navegador no permite avisos' };
   // Tarjeta en Configuración › Mi cuenta.
   function pushCard(box) {
     if (!box) return;
