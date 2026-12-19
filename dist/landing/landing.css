@@ -325,3 +325,14 @@ body.tf-open{overflow:hidden}
 .tf-nut p{font-size:13px;line-height:1.35;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tf-nut ul,.tf-nut .tf-scarce{display:none}.tf-nut .tf-vid{margin:4px 0 0;font-size:11px}.tf-nut .tf-vid i{width:22px;height:22px}
 }
+
+/* CTA WhatsApp «Conversar con un ejecutivo» */
+.btn.wa{display:inline-flex;align-items:center;justify-content:center;gap:10px}
+.btn.wa svg{width:20px;height:20px;flex:none}
+.h2-wa{margin:14px 0 0}
+.wa-float{width:auto;height:auto;padding:12px 20px 12px 14px;border-radius:40px;gap:10px;color:#fff;font:400 13px "Open Sans",sans-serif;text-transform:uppercase;letter-spacing:.06em;transition:transform .2s,background .2s}
+.wa-float:hover{background:#1da851;transform:translateY(-2px)}
+.wa-float svg{width:26px;height:26px}
+@media (max-width:900px){.h2-wa{text-align:center}.h2-wa .btn{width:100%}
+.mbar{grid-template-columns:1.25fr 1fr}.mbar .btn{font-size:12px;padding:15px 8px;gap:7px;line-height:1.25}.mbar .btn.wa svg{width:18px;height:18px}
+.wa-float{display:none}}

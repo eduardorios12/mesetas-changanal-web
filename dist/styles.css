@@ -122,3 +122,9 @@ body.menu .top nav{display:flex}
 @media(max-width:640px){.hero h1,.hero.home h1{font-size:30px}.cardbox .txt{padding:30px 22px}.cardbox h2,h2{font-size:28px}.pbox h2,.maptxt h2{font-size:32px}
 .bandbox{font-size:28px;padding:36px 16px 30px}.posts{grid-template-columns:1fr}.icons li{width:33.3%}
 .f1-in,.f2-in{flex-direction:column;align-items:flex-start;gap:20px}.llegar img{height:80px}.intro{padding-top:60px;padding-bottom:60px}.proyecto{min-height:0;padding:60px 0}}
+
+/* CTA WhatsApp «Conversar con un ejecutivo» */
+.wa{width:auto;height:auto;padding:11px 18px 11px 12px;border-radius:40px;gap:9px;color:#fff;font:400 12px "Open Sans",sans-serif;text-transform:uppercase;letter-spacing:.06em;transition:transform .2s,background .2s}
+.wa:hover{background:#1da851;color:#fff;transform:translateY(-2px)}
+.wa svg{width:26px;height:26px;flex:none}
+@media(max-width:640px){.wa{left:12px;bottom:16px;padding:10px 14px 10px 10px;font-size:11px}}
