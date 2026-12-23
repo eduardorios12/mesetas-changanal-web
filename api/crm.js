@@ -1,7 +1,7 @@
 // /api/crm?a=...: API del CRM. Todo requiere sesión salvo setup_status, setup y login.
-import { ETAPAS, ETAPA_N, CANALES, LABEL, lbl, json, body, clean, qp, score, normTel, normMail, rid, today, addDays, INTEG, sendEmail, sendBrochure, brochureKey, ufHoy, aplicarUf } from './_lib.js';
+import { ETAPAS, ETAPA_N, CANALES, LABEL, lbl, json, body, clean, qp, score, normTel, normMail, rid, today, addDays, INTEG, sendEmail, sendBrochure, sendWhatsAppTemplate, waActivo, brochureKey, ufHoy, aplicarUf } from './_lib.js';
 import { load, tx, NOWRITE, ROLES, can, perms, canSee, canEdit, pubUser, hashPw, checkPw, checkMaster, sessionCookie, LOGOUT, sessionUser, hist, setEtapa, upsertLead, fixLead, userName } from './_db.js';
-import { fire, tick, runFx, applyFxLog, TRIGGERS, ACCIONES, CONDICIONES, vars, render } from './_auto.js';
+import { fire, tick, runFx, applyFxLog, TRIGGERS, ACCIONES, CONDICIONES, vars, render, paramsMeta, llevaBrochure } from './_auto.js';
 import { priorities, pautaDia, consejo, aiOn, MODEL, ask } from './_coach.js';
 import { armar, tipos as correoTipos, recomendado as correoRec, pedidoIA, TIPOS as CORREO_TIPOS } from './_correos.js';
 import { PROYECTO, PANTALLA, CAL } from './_proyecto.js';
@@ -257,6 +257,27 @@ export default async function handler(req, res) {
       return json(res, 200, { ok: true, ...r });
     }
 
+    // Envía ahora una plantilla aprobada en Meta, desde la ficha del cliente.
+    if (a === 'wa_plantilla') {
+      const l = db.leads.find(x => x.id === d.id); if (!l || !canEdit(me, l)) deny();
+      const p = db.config.plantillas.find(x => x.id === d.plantilla && x.canal === 'whatsapp');
+      if (!p?.meta || !l.telefono) return json(res, 200, { ok: false, error: 'Falta el teléfono o el nombre de la plantilla aprobada en Meta' });
+      if (!waActivo()) return json(res, 200, { ok: false, error: 'La API de WhatsApp Business todavía no está configurada' });
+      // `ver`: devuelve el texto exacto que recibirá el cliente, para confirmarlo antes de enviar.
+      const v = vars(db, l); if (d.ver) return json(res, 200, { ok: true, nombre: l.nombre, telefono: l.telefono, texto: render(p.texto, v) });
+      try { await sendWhatsAppTemplate(l.telefono, { template: p.meta, params: paramsMeta(p.texto, v) }); }
+      catch (e) { console.error('WA', e.message); return json(res, 200, { ok: false, error: e.message }); }
+      const out = await tx(db => {
+        const x = db.leads.find(y => y.id === d.id); let fx = [];
+        hist(x, 'whatsapp', `WhatsApp enviado (API): ${p.nombre}`, me.nombre); Object.assign(x.historial.at(-1), { plant: p.id }, llevaBrochure(p) ? { bro: true } : {});
+        x.tareas.forEach(t => { if (!t.hecha && t.tipo === 'whatsapp' && t.plant === p.id) { t.hecha = true; t.hecha_t = new Date().toISOString(); t.hecha_por = me.id; } });
+        firstContact(x, me); if (x.etapa === 'nuevo') { setEtapa(x, 'contactado', me.nombre); fx = fire(db, x, 'etapa'); }
+        return { lead: x, fx };
+      });
+      const logs = await runFx(out.fx); if (logs.length) await tx(db => { applyFxLog(db, logs); return true; });
+      return json(res, 200, { ok: true, lead: out.lead });
+    }
+
     if (a === 'wa_send') {
       const l = db.leads.find(x => x.id === d.id); if (!l || !canEdit(me, l)) deny();
       const r = await sendBrochure(l);
@@ -416,7 +437,7 @@ export default async function handler(req, res) {
         const c = db.config;
         if (d.key === 'sitios') c.sitios = (v || []).map(s => ({ id: clean(s.id, 12), sector: clean(s.sector, 30), m2: +s.m2 || 0, uf: +s.uf || 0, plano: clean(s.plano, 8), x: +s.x || 50, y: +s.y || 50, estado: ['disponible', 'reservado', 'vendido', 'bloqueado'].includes(s.estado) ? s.estado : 'disponible', ...(s.lead_id ? { lead_id: clean(s.lead_id, 40) } : {}) })).filter(s => s.id);
         if (d.key === 'pago') Array.from(new Set(Object.keys(c.pago).concat(['dctoTope']))).forEach(k => { if (!(k in (v || {})) || ['uf_fecha', 'uf_fuente'].includes(k)) return; c.pago[k] = ['borrador', 'ufAuto'].includes(k) ? !!v[k] : (+v[k] || 0); });
-        if (d.key === 'plantillas') { const prev = Object.fromEntries((c.plantillas || []).map(x => [x.id, x])); c.plantillas = (v || []).map(p => ({ id: clean(p.id, 30) || 'p' + rid(3), canal: p.canal === 'email' ? 'email' : 'whatsapp', nombre: clean(p.nombre, 60), asunto: clean(p.asunto, 120), texto: String(p.texto || '').slice(0, 2000), meta: clean(p.meta, 60), sinBrochure: String(p.sinBrochure ?? prev[p.id]?.sinBrochure ?? '').slice(0, 2000) || undefined, grupo: clean(p.grupo ?? prev[p.id]?.grupo, 20) || undefined })).filter(p => p.nombre); }
+        if (d.key === 'plantillas') { const prev = Object.fromEntries((c.plantillas || []).map(x => [x.id, x])); c.plantillas = (v || []).map(p => ({ id: clean(p.id, 30) || 'p' + rid(3), canal: p.canal === 'email' ? 'email' : 'whatsapp', nombre: clean(p.nombre, 60), asunto: clean(p.asunto, 120), texto: String(p.texto || '').slice(0, 2000), meta: clean(p.meta, 60), meta_auto: !!(p.meta && p.meta_auto) || undefined, sinBrochure: String(p.sinBrochure ?? prev[p.id]?.sinBrochure ?? '').slice(0, 2000) || undefined, grupo: clean(p.grupo ?? prev[p.id]?.grupo, 20) || undefined })).filter(p => p.nombre); }
         if (d.key === 'automatizaciones') c.automatizaciones = (v || []).map(r => ({ id: clean(r.id, 30) || 'a' + rid(3), nombre: clean(r.nombre, 80), activa: !!r.activa, trigger: TRIGGERS[r.trigger] ? r.trigger : 'lead_nuevo', etapa: ETAPAS.includes(r.etapa) ? r.etapa : undefined, dias: r.dias === 0 || r.dias === '0' ? 0 : (+r.dias || undefined), etapas: (r.etapas || []).filter(e => ETAPAS.includes(e)), detener: !!r.detener, filtro: { canal: (r.filtro?.canal || []).filter(x => CANALES[x]), temperatura: (r.filtro?.temperatura || []).filter(x => ['caliente', 'tibio', 'frio'].includes(x)) }, pasos: (r.pasos || []).slice(0, 10).map(p => ({ espera: Math.max(0, +p.espera || 0), accion: ACCIONES[p.accion] ? p.accion : 'tarea', plantilla: clean(p.plantilla, 30), txt: clean(p.txt, 200), tipo: clean(p.tipo, 20), etapa: ETAPAS.includes(p.etapa) ? p.etapa : undefined, si: CONDICIONES[p.si] ? p.si : undefined })) })).filter(r => r.nombre);
         if (d.key === 'campanas') c.campanas = (v || []).map(x => ({ id: clean(x.id, 30) || 'c' + rid(3), nombre: clean(x.nombre, 80), canal: CANALES[x.canal] ? x.canal : 'meta', utm: clean(x.utm, 80), inicio: clean(x.inicio, 10), fin: clean(x.fin, 10), inversion: +x.inversion || 0, notas: clean(x.notas, 300) })).filter(x => x.nombre);
         if (d.key === 'asignacion') c.asignacion = { ...c.asignacion, roles: (v?.roles || []).filter(r => ROLES[r]) };
