@@ -60,3 +60,10 @@ El motor del CRM es la matriz compartida (los datos de cada proyecto siguen sepa
 - **Ningún lead se pierde**: cada envío de la landing, la planilla de Meta o integraciones se guarda antes de procesarse (`api/_entradas.js`) y se reintenta solo si la base estaba ocupada. El estado se ve en Configuración › Integraciones.
 - **Firma institucional en los correos** (Configuración › Firma de correos), **recuperación de acceso** (`/api/recuperacion`), **respaldo completo y mudanza** (Configuración, solo admin).
 - **Leads de Meta**: por planilla (Configuración › Integraciones › «Copiar script», o `docs/apps-script-meta-a-crm.js`) o directo por webhook `/api/hook?a=meta` con `META_VERIFY_TOKEN` y `META_PAGE_TOKEN`. Las respuestas del formulario instantáneo se traducen a puntaje con `MAPEO` en `api/_proyecto.js`.
+
+## Lotes y precios (en pesos)
+
+- El precio oficial de cada sitio está en pesos (`clp`) y se edita en Configuración › Sitios y precios. El motor calcula en UF: `anclarPesos` (`api/_lib.js`) deriva la UF de cada sitio y negocio con la UF del día, así el valor en pesos no cambia.
+- Pestaña «Lotes y precios»: plano de loteo, ficha por sitio y lista completa para enviar por WhatsApp o correo, como imagen o PDF. En la ficha del cliente está «Enviar lotes ▾».
+- `/api/lotes?k=<firma>` arma la lista en PDF y `&s=<sitio>` la ficha, siempre con los precios y estados vigentes. Los contornos de los lotes están en `LOTES_PLANO` (`api/_proyecto.js`).
+- Las cotizaciones nuevas salen en pesos. Las que se emitieron en UF se siguen viendo en UF.

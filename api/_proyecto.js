@@ -35,6 +35,7 @@ export const PANTALLA = {
   ejecutivo: PROYECTO.ejecutivo, lugar: PROYECTO.lugar, meta: PROYECTO.meta,
   logo: '/img/general/logo-white.png',
   brochure: PROYECTO.brochure, web: PROYECTO.web, instagram: PROYECTO.instagram,
+  get planos() { return PLANOS; }, get lotes() { return LOTES_PLANO; }, // plano de loteo de la pestaña «Lotes y precios»
   // Títulos de las preguntas extra del formulario, en la ficha del lead
   preguntas: { sueno: '¿Soñó vivir frente al mar?', conoce_tongoy: '¿Conoce Tongoy?', escucho_tongoy: '¿Ha escuchado de Tongoy?', conoce_playa: 'Playa Grande', conoce_changanal: '¿Conoce Changanal?' },
   // Resumen del manual de ventas que ven el dueño y jefatura en «Asistente»
@@ -107,17 +108,32 @@ export const MOTIVOS = ['Precio', 'Financiamiento', 'Ubicación / distancia', 'T
 
 // ---------- 4. Inventario, condiciones de pago y plantillas iniciales ----------
 // Se usan solo al crear la base del CRM la primera vez. Después se editan en Configuración dentro del CRM.
+// Precio oficial en pesos (clp). La UF de cada sitio se calcula sola con la UF del día (ver anclarPesos en _lib.js).
 export const SITIOS = [
-  { id: '77-03', sector: 'Nor/Poniente', m2: 6364.71, uf: 1750, plano: 'p77', x: 58.6, y: 58 },
-  { id: '77-04', sector: 'Nor/Poniente', m2: 6366.57, uf: 1750, plano: 'p77', x: 60.3, y: 71 },
-  { id: '77-05', sector: 'Nor/Poniente', m2: 5853.98, uf: 1600, plano: 'p77', x: 66.5, y: 82 },
-  { id: '78-12', sector: 'Norte', m2: 7766.56, uf: 1669, plano: 'p78', x: 35.9, y: 28.4 },
-  { id: '81-04', sector: 'Humedal', m2: 5117.90, uf: 2411, plano: 'p81', x: 69.5, y: 32.9 },
-  { id: '81-05', sector: 'Humedal', m2: 5491.87, uf: 2459, plano: 'p81', x: 64.4, y: 56.4 },
-].map(s => ({ ...s, estado: 'disponible' }));
+  { id: '77-03', sector: 'Nor/Poniente', m2: 6364.71, clp: 70000000, plano: 'p77', x: 58.6, y: 58 },
+  { id: '77-04', sector: 'Nor/Poniente', m2: 6366.57, clp: 65000000, plano: 'p77', x: 60.3, y: 71 },
+  { id: '77-05', sector: 'Nor/Poniente', m2: 5853.98, clp: 60000000, plano: 'p77', x: 66.5, y: 82 },
+  { id: '78-12', sector: 'Norte', m2: 7766.56, clp: 58000000, plano: 'p78', x: 35.9, y: 28.4 },
+  { id: '81-04', sector: 'Humedal', m2: 5117.90, clp: 85000000, plano: 'p81', x: 69.5, y: 32.9 },
+  { id: '81-05', sector: 'Humedal', m2: 5491.87, clp: 90000000, plano: 'p81', x: 64.4, y: 56.4 },
+].map(s => ({ ...s, uf: Math.round(s.clp / 41400 * 1e6) / 1e6, estado: 'disponible' }));
+// Plano de loteo: imágenes (en dist/cotizacion-assets/ y api/_assets/) y contorno de cada lote en % del ancho y alto.
+// g = contorno en el plano general; s = contorno en el plano de su sector.
+export const PLANOS = {
+  general: { img: 'plano-general.jpg', w: 947, h: 1379 },
+  p77: { img: 'plano-77.jpg', w: 1300, h: 1319 }, p78: { img: 'plano-78.jpg', w: 1300, h: 833 }, p81: { img: 'plano-81.jpg', w: 1300, h: 808 },
+};
+export const LOTES_PLANO = {
+  '77-03': { g: [[80.6, 16.6], [71.3, 21.4], [72.3, 25.7], [81.1, 21.2]], s: [[68, 45.8], [47.3, 58.9], [49.9, 71.2], [70, 58.4]] },
+  '77-04': { g: [[81.1, 21.3], [72.4, 25.8], [73.3, 30], [74.1, 30.1], [82, 26]], s: [[70, 58.6], [49.9, 71.3], [51.2, 80.5], [53.5, 83.2], [72, 71.5]] },
+  '77-05': { g: [[82, 26.1], [74.1, 30.4], [74.4, 31], [83.6, 33.4]], s: [[72.1, 71.8], [53.7, 83.4], [55, 85.4], [75.4, 92.2]] },
+  '78-12': { g: [[60.9, 73.5], [70.1, 76.2], [77.9, 77.8], [81.1, 76.2], [80.8, 75.7], [65.9, 71.3], [64.7, 71.4]], s: [[18, 30.5], [42.7, 48.4], [63.7, 59.6], [71.6, 48.9], [70.9, 45.6], [62.7, 37.6], [30.7, 14.3]] },
+  '81-04': { g: [[17, 65.8], [16.3, 67.9], [17, 68.8], [24.2, 71], [26.6, 71.4], [27.6, 71.1], [27.3, 68.4], [23.5, 67]], s: [[53.6, 17.4], [52.5, 31.2], [56.1, 37.1], [72.2, 47.3], [80.8, 49], [79.8, 30], [70.6, 24.4]] },
+  '81-05': { g: [[27.3, 72.4], [18, 69.9], [17, 71.4], [16.9, 72.7], [19.1, 77], [27.1, 73]], s: [[79.7, 54.6], [56.2, 41], [53.6, 54], [54.7, 61.6], [60, 81], [79.5, 57.8]] },
+};
 // Financiamiento confirmado por el dueño: pie 20% + cuotas con crédito directo, flexible según cada caso. uf: referencia; ufAuto la pone al día.
 export const PAGO = { uf: 41400, ufAuto: true, validez: 15, reserva: 50, dcto: 5, pieHip: 20, tasaHip: 4.5, aniosHip: 20, pieDir: 20, cuotasDir: 36, tasaDir: 0, borrador: true, dctoMaxVendedor: 5, dctoTope: 10 };
-export const PROMO = { uf: 1600, sitio: '77-05' }; // precio «desde» publicado (≈ $58 millones de pesos)
+export const PROMO = { clp: 58000000, sitio: '78-12' }; // precio «desde» publicado
 
 const LUGAR = 'la sala de ventas, km 6 camino a Puerto Aldea desde Tongoy';
 export const PLANTILLAS = [
@@ -185,7 +201,7 @@ Los consejos que das vienen de Eduardo, el dueño de Changanal: su manual, su ex
 Mesetas Changanal: sitios (parcelas) de 5.000 a 7.800 m² frente a Playa Grande de Tongoy, región de Coquimbo, km 6 camino a Puerto Aldea. No son parcelas comunes: son parcelas extraordinarias con un concepto diferente. "Primero el paisaje, después la parcela": se diseñó con la naturaleza, las casas se agrupan en clústeres (hexágonos) para conservar el paisaje, junto al humedal y el mar, con arquitectura del lugar (GUN Arquitectos), áreas comunes (laguna, pasarela mirador, jardines, pajarera, espacios de juego), comunidad a escala humana y cielos oscuros. Vender es elevar el valor: hablar del lugar, del concepto, de la comunidad y de la vida frente al mar, no solo de metros y precio.
 Oferta vigente: quedan solo 5 sitios, con un beneficio para los últimos, desde $58 millones de pesos chilenos.
 Moneda: todos los montos del proyecto son en pesos chilenos (CLP). "$58 millones" significa 58 millones de pesos, nunca dólares. Escribe siempre "millones de pesos" la primera vez que des un precio y jamás digas dólares, USD ni US$.
-Precios: la lista oficial será en pesos chilenos y se está definiendo; el precio de entrada confirmado es desde $58 millones de pesos. No conviertas los valores en UF del CRM a pesos ni des precios por sitio en pesos que no estén confirmados: para un sitio puntual, ofrece enviar la cotización formal.
+Precios: la lista oficial está en pesos chilenos y es la que viene en los datos actuales del CRM (precio de cada sitio). Usa esos valores tal cual, siempre en pesos, y no hables de UF salvo que el cliente lo pregunte. Para mandar precios, sugiere «Enviar lotes» en la ficha del cliente (lista completa o ficha de un sitio, con su plano) y, para un sitio puntual, la cotización formal.
 Financiamiento (confirmado por el dueño): pie de 20% más cuotas con crédito directo, flexible según cada caso. Esta regla manda sobre cualquier porcentaje distinto que aparezca en las condiciones de pago del CRM. Úsalo para dar urgencia real, sin presionar de forma agresiva.
 Ventas: WhatsApp +56 9 2376 8485 · ventas@changanal.cl.
 
