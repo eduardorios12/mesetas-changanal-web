@@ -1,5 +1,5 @@
 // /api/crm?a=...: API del CRM. Todo requiere sesión salvo setup_status, setup y login.
-import { ETAPAS, ETAPA_N, CANALES, LABEL, lbl, json, body, clean, qp, score, normTel, normMail, rid, today, addDays, INTEG, sendEmail, sendBrochure, brochureKey, ufHoy, aplicarUf } from './_lib.js';
+import { ETAPAS, ETAPA_N, CANALES, LABEL, lbl, json, body, clean, qp, score, normTel, normMail, rid, today, addDays, INTEG, sendEmail, sendBrochure, brochureKey, ufHoy, aplicarUf, anclarPesos, aUf, pesos, lotesKey } from './_lib.js';
 import { load, tx, NOWRITE, ROLES, can, perms, canSee, canEdit, pubUser, hashPw, checkPw, checkMaster, sessionCookie, LOGOUT, sessionUser, hist, setEtapa, upsertLead, fixLead, userName } from './_db.js';
 import { fire, tick, runFx, applyFxLog, TRIGGERS, ACCIONES, CONDICIONES, vars, render } from './_auto.js';
 import { priorities, pautaDia, consejo, aiOn, MODEL, ask } from './_coach.js';
@@ -111,7 +111,7 @@ export default async function handler(req, res) {
     if (a === 'csv') {
       if (!can(me, 'exportar')) deny();
       const ls = db.leads.filter(l => canSee(me, l));
-      const cols = ['id', 'creado', 'canal', 'campana', 'etapa', 'temperatura', 'puntaje', 'nombre', 'telefono', 'email', 'rut', 'comuna', 'responsable', ...CAL, 'visita_fecha', 'visita_hora', 'sitio', 'valor', 'primer_contacto', 'motivo_perdida', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ultima_nota'];
+      const cols = ['id', 'creado', 'canal', 'campana', 'etapa', 'temperatura', 'puntaje', 'nombre', 'telefono', 'email', 'rut', 'comuna', 'responsable', ...CAL, 'visita_fecha', 'visita_hora', 'sitio', 'valor_clp', 'primer_contacto', 'motivo_perdida', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ultima_nota'];
       const esc = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
       const rows = ls.map(l => cols.map(c => esc(
         c.startsWith('utm_') ? l.origen?.[c] : c === 'ultima_nota' ? l.notas?.at(-1)?.txt : c === 'responsable' ? userName(db, l.responsable_id) : c === 'canal' ? CANALES[l.canal] : c === 'etapa' ? ETAPA_N[l.etapa] : LABEL[c] ? lbl(c, l[c]) : l[c])).join(';'));
@@ -169,6 +169,10 @@ export default async function handler(req, res) {
           if (String(l[k] ?? '') === v) continue;
           if (ETQ[k]) hist(l, 'cambio', `${ETQ[k]}: ${v || '—'}`, me.nombre);
           l[k] = v;
+        }
+        if ('valor_clp' in p) {
+          const v = Math.round(+String(p.valor_clp).replace(/\D/g, '') || 0);
+          if (v !== Math.round(+l.valor_clp || 0)) { l.valor_clp = v; l.valor = v ? String(aUf(v, db.config.pago.uf)) : ''; hist(l, 'cambio', `Valor: ${v ? pesos(v) : '—'}`, me.nombre); }
         }
         if (CAL.some(k => k in p)) Object.assign(l, score(l));
         if ('tags' in p) l.tags = (Array.isArray(p.tags) ? p.tags : String(p.tags).split(',')).map(t => clean(t, 30)).filter(Boolean).slice(0, 12);
@@ -275,16 +279,17 @@ export default async function handler(req, res) {
         const num = v => (v === '' || v == null || isNaN(+v) ? undefined : +v);
         const cond = Object.fromEntries(Object.keys(P).filter(k => !['dctoMaxVendedor', 'dctoTope'].includes(k)).map(k => [k, k === 'borrador' ? (c.borrador ?? P.borrador) : (num(c[k]) ?? P[k])]));
         cond.forma = ['contado', 'directo', 'hipotecario'].includes(c.forma) ? c.forma : ''; // forma de pago elegida en el cotizador ('' = muestra las tres)
-        const precio = num(d.precio_uf) ?? s.uf;
+        const lista = +s.clp ? aUf(+s.clp, cond.uf) : s.uf; // precio lista en pesos, llevado a la UF de esta cotización
+        const precio = num(d.precio_uf) ?? lista;
         const cli = d.cliente || {};
         const now = new Date().toISOString(), fecha = clean(d.fecha, 10) || today();
         let q = d.id && db.quotes.find(x => x.id === d.id);
         if (q && !['borrador', 'por_aprobar'].includes(q.estado)) throw new E(400, 'Esta cotización ya se envió. Crea una nueva versión.');
-        const max = +P.dctoMaxVendedor || 0, dLista = s.uf ? (1 - precio / s.uf) * 100 : 0; // descuento sobre lista, en %
+        const max = +P.dctoMaxVendedor || 0, dLista = lista ? (1 - precio / lista) * 100 : 0; // descuento sobre lista, en %
         const necesitaOk = (cond.dcto > max + 1e-9 || dLista > max + 0.01) && !can(me, 'aprobar');
         const v = db.users.find(u => u.id === l.responsable_id) || me;
         const data = {
-          lead_id: l.id, sitio_id: s.id, sitio: { ...s }, precio_uf: precio, cond, fecha, vence: addDays(fecha, cond.validez),
+          lead_id: l.id, sitio_id: s.id, sitio: { ...s, uf: lista }, precio_uf: precio, cond, fecha, vence: addDays(fecha, cond.validez),
           cliente: { nombre: clean(cli.nombre, 60), apellido: clean(cli.apellido, 60), rut: clean(cli.rut, 14), tel: clean(cli.tel, 20), mail: normMail(cli.mail) },
           ejecutivo: { nombre: clean(d.ejecutivo?.nombre, 60) || db.config.empresa.ejecutivo || v.nombre, wa: clean(d.ejecutivo?.wa, 20) || (db.config.empresa.ejecutivo ? db.config.empresa.wa : v.telefono) || db.config.empresa.wa, mail: clean(d.ejecutivo?.mail, 80) || db.config.empresa.email },
           notas: clean(d.notas, 600), estado: necesitaOk ? 'por_aprobar' : 'borrador',
@@ -294,7 +299,7 @@ export default async function handler(req, res) {
           const y = fecha.slice(0, 4); db.seq.cot = (db.seq.cot || 0) + 1; db.seq.anio = y;
           q = { id: 'q' + rid(5), num: `${PROYECTO.prefijoCot || 'COT'}-${y}-${String(db.seq.cot).padStart(3, '0')}`, token: rid(12), creado: now, autor_id: me.id, vistas: [], historial: [{ t: now, txt: `Creada por ${me.nombre}` }], ...data };
           db.quotes.push(q);
-          hist(l, 'cotizacion', `Cotización ${q.num} · sitio ${s.id} · UF ${precio}${necesitaOk ? ' (espera aprobación)' : ''}`, me.nombre);
+          hist(l, 'cotizacion', `Cotización ${q.num} · sitio ${s.id} · ${pesos(precio * cond.uf)}${necesitaOk ? ' (espera aprobación)' : ''}`, me.nombre);
         }
         if (cli.rut && !l.rut) l.rut = clean(cli.rut, 14);
         l.sitio = s.id;
@@ -328,7 +333,7 @@ export default async function handler(req, res) {
           q.estado = e; q.historial.push({ t: now, txt: `${e[0].toUpperCase() + e.slice(1)} (${me.nombre})` });
           hist(l, 'cotizacion', `Cotización ${q.num}: ${e}`, me.nombre);
           const s = db.config.sitios.find(x => x.id === q.sitio_id);
-          if (e === 'aceptada') { if (s && s.estado === 'disponible') { s.estado = 'reservado'; s.lead_id = l.id; } l.valor = String(q.precio_uf); if (setEtapa(l, 'reserva', me.nombre)) push(fire(db, l, 'etapa')); }
+          if (e === 'aceptada') { if (s && s.estado === 'disponible') { s.estado = 'reservado'; s.lead_id = l.id; } l.valor_clp = Math.round(q.precio_uf * q.cond.uf); l.valor = String(aUf(l.valor_clp, db.config.pago.uf)); if (setEtapa(l, 'reserva', me.nombre)) push(fire(db, l, 'etapa')); }
           if (['anulada', 'rechazada'].includes(e) && s && s.lead_id === l.id && s.estado === 'reservado') { s.estado = 'disponible'; delete s.lead_id; }
         }
         return { quote: q, lead: l };
@@ -414,8 +419,9 @@ export default async function handler(req, res) {
       const v = d.value;
       const r = await tx(db => {
         const c = db.config;
-        if (d.key === 'sitios') c.sitios = (v || []).map(s => ({ id: clean(s.id, 12), sector: clean(s.sector, 30), m2: +s.m2 || 0, uf: +s.uf || 0, plano: clean(s.plano, 8), x: +s.x || 50, y: +s.y || 50, estado: ['disponible', 'reservado', 'vendido', 'bloqueado'].includes(s.estado) ? s.estado : 'disponible', ...(s.lead_id ? { lead_id: clean(s.lead_id, 40) } : {}) })).filter(s => s.id);
+        if (d.key === 'sitios') c.sitios = (v || []).map(s => ({ id: clean(s.id, 12), sector: clean(s.sector, 30), m2: +s.m2 || 0, clp: Math.round(+s.clp || 0), uf: +s.uf || 0, plano: clean(s.plano, 8), x: +s.x || 50, y: +s.y || 50, estado: ['disponible', 'reservado', 'vendido', 'bloqueado'].includes(s.estado) ? s.estado : 'disponible', ...(s.lead_id ? { lead_id: clean(s.lead_id, 40) } : {}) })).filter(s => s.id);
         if (d.key === 'pago') Array.from(new Set(Object.keys(c.pago).concat(['dctoTope']))).forEach(k => { if (!(k in (v || {})) || ['uf_fecha', 'uf_fuente'].includes(k)) return; c.pago[k] = ['borrador', 'ufAuto'].includes(k) ? !!v[k] : (+v[k] || 0); });
+        if (d.key === 'sitios' || d.key === 'pago') anclarPesos(db);
         if (d.key === 'plantillas') { const prev = Object.fromEntries((c.plantillas || []).map(x => [x.id, x])); c.plantillas = (v || []).map(p => ({ id: clean(p.id, 30) || 'p' + rid(3), canal: p.canal === 'email' ? 'email' : 'whatsapp', nombre: clean(p.nombre, 60), asunto: clean(p.asunto, 120), texto: String(p.texto || '').slice(0, 2000), meta: clean(p.meta, 60), sinBrochure: String(p.sinBrochure ?? prev[p.id]?.sinBrochure ?? '').slice(0, 2000) || undefined, grupo: clean(p.grupo ?? prev[p.id]?.grupo, 20) || undefined })).filter(p => p.nombre); }
         if (d.key === 'automatizaciones') c.automatizaciones = (v || []).map(r => ({ id: clean(r.id, 30) || 'a' + rid(3), nombre: clean(r.nombre, 80), activa: !!r.activa, trigger: TRIGGERS[r.trigger] ? r.trigger : 'lead_nuevo', etapa: ETAPAS.includes(r.etapa) ? r.etapa : undefined, dias: r.dias === 0 || r.dias === '0' ? 0 : (+r.dias || undefined), etapas: (r.etapas || []).filter(e => ETAPAS.includes(e)), detener: !!r.detener, filtro: { canal: (r.filtro?.canal || []).filter(x => CANALES[x]), temperatura: (r.filtro?.temperatura || []).filter(x => ['caliente', 'tibio', 'frio'].includes(x)) }, pasos: (r.pasos || []).slice(0, 10).map(p => ({ espera: Math.max(0, +p.espera || 0), accion: ACCIONES[p.accion] ? p.accion : 'tarea', plantilla: clean(p.plantilla, 30), txt: clean(p.txt, 200), tipo: clean(p.tipo, 20), etapa: ETAPAS.includes(p.etapa) ? p.etapa : undefined, si: CONDICIONES[p.si] ? p.si : undefined })) })).filter(r => r.nombre);
         if (d.key === 'campanas') c.campanas = (v || []).map(x => ({ id: clean(x.id, 30) || 'c' + rid(3), nombre: clean(x.nombre, 80), canal: CANALES[x.canal] ? x.canal : 'meta', utm: clean(x.utm, 80), inicio: clean(x.inicio, 10), fin: clean(x.fin, 10), inversion: +x.inversion || 0, notas: clean(x.notas, 300) })).filter(x => x.nombre);
@@ -527,6 +533,7 @@ function bootData(db, me) {
     roles: ROLES, users: db.users.map(pubUser), etapas: ETAPAS, etapa_n: ETAPA_N, canales: CANALES, labels: LABEL, proyecto: PANTALLA, triggers: TRIGGERS, acciones: ACCIONES, condiciones: CONDICIONES,
     config: db.config, leads, quotes: db.quotes.filter(q => ids.has(q.lead_id)), integraciones: { ...INTEG(), ia: aiOn() }, ultimo_tick: db.meta.ultimo_tick, planilla_ultimo: db.meta.planilla_ultimo || null, web_ultimo: db.meta.web_ultimo || null, migrados: db.meta.migrados,
     prioridad: priorities(db, leads), pauta: (db.coach || {})[me.id] || null, modelo: MODEL,
+    lotk: lotesKey(), // link a la lista de precios y fichas de lotes en PDF
     brk: Object.fromEntries(leads.map(l => [l.id, brochureKey(l.id)])), // link al brochure personal de cada lead
     marketing: can(me, 'reportes') ? { ...db.marketing, conectores: CONECTORES() } : null,
   };

@@ -14,11 +14,12 @@
   const ago = iso => { const m = (Date.now() - new Date(iso)) / 6e4; return m < 60 ? Math.max(1, m | 0) + ' min' : m < 1440 ? (m / 60 | 0) + ' h' : (m / 1440 | 0) + ' d'; };
   const hrs = h => h == null || isNaN(h) ? '—' : h < 1 ? Math.round(h * 60) + ' min' : h < 48 ? h.toFixed(1).replace('.', ',') + ' h' : Math.round(h / 24) + ' d';
   const nf = (v, d) => Number(v || 0).toLocaleString('es-CL', { maximumFractionDigits: d == null ? 0 : d, minimumFractionDigits: d || 0 });
-  const fUF = (v, d) => 'UF ' + nf(v, d == null ? (Number.isInteger(+v) ? 0 : 2) : d);
   const fCLP = v => '$' + nf(Math.round(v || 0));
+  const fP = (v, uf) => fCLP(v * (uf || S.config.pago.uf)); // el motor calcula en UF; en pantalla siempre va en pesos
+  const qP = q => fP(q.precio_uf, q.cond && q.cond.uf);
+  const clpS = s => +s.clp || s.uf * S.config.pago.uf; // precio oficial del sitio en pesos
   const fM = v => '$' + nf((v || 0) / 1e6, 1) + ' M';
   const fFecha = s => s ? s.slice(8, 10) + '-' + s.slice(5, 7) + '-' + s.slice(0, 4) : '';
-  const ufTxt = () => { const P = S.config.pago; return 'UF ' + (P.uf_fecha === today() ? 'de hoy' : 'al ' + fFecha(P.uf_fecha)) + ': $' + nf(P.uf, 2); };
   const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
   const median = a => { a = a.filter(x => x != null && !isNaN(x)).sort((x, y) => x - y); if (!a.length) return null; const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
   const ls = { get: (k, d) => { try { const v = localStorage.getItem('crm.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem('crm.' + k, JSON.stringify(v)); } catch (e) {} } };
@@ -30,7 +31,7 @@
   const ICON = {
     inicio: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', pipeline: 'M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v6h-4z', contactos: 'M12 12a4 4 0 100-8 4 4 0 000 8zm-8 9a8 8 0 0116 0z',
     tareas: 'M4 5h16v2H4zm0 6h10v2H4zm0 6h7v2H4zm13-4l2 2 4-4 1.4 1.4L19 17.8l-3.4-3.4z', agenda: 'M5 4h2V2h2v2h6V2h2v2h2a1 1 0 011 1v15a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zm0 6v10h14V10z',
-    cotizaciones: 'M6 2h9l5 5v15H6zm8 1.5V8h4.5M9 12h8v1.6H9zm0 4h8v1.6H9z', simulador: 'M6 2h12a1 1 0 011 1v18a1 1 0 01-1 1H6a1 1 0 01-1-1V3a1 1 0 011-1zm1 2v5h10V4zm0 7v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2zm-8 4v2h2v-2zm4 0v2h2v-2zm4 0v6h2v-6zm-8 4v2h2v-2zm4 0v2h2v-2z', reportes: 'M4 20V10h3v10zm6 0V4h3v16zm6 0v-7h3v7z', marketing: 'M3 17l5-5 4 4 7-8 2 2-9 10-4-4-3.6 3.6zM3 21h18v-2H3z',
+    lotes: 'M9 3l6 2.2L21 3v15.8L15 21l-6-2.2L3 21V5.2zm.8 2.4v11.8l4.4 1.6V7z', cotizaciones: 'M6 2h9l5 5v15H6zm8 1.5V8h4.5M9 12h8v1.6H9zm0 4h8v1.6H9z', simulador: 'M6 2h12a1 1 0 011 1v18a1 1 0 01-1 1H6a1 1 0 01-1-1V3a1 1 0 011-1zm1 2v5h10V4zm0 7v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2zm-8 4v2h2v-2zm4 0v2h2v-2zm4 0v6h2v-6zm-8 4v2h2v-2zm4 0v2h2v-2z', reportes: 'M4 20V10h3v10zm6 0V4h3v16zm6 0v-7h3v7z', marketing: 'M3 17l5-5 4 4 7-8 2 2-9 10-4-4-3.6 3.6zM3 21h18v-2H3z',
     automatizaciones: 'M13 2L4 14h7l-1 8 9-12h-7z', asistente: 'M12 2l2.2 5.8L20 10l-5.8 2.2L12 18l-2.2-5.8L4 10l5.8-2.2zM19 15l1 2.5 2.5 1-2.5 1L19 22l-1-2.5-2.5-1 2.5-1z', config: 'M12 8a4 4 0 100 8 4 4 0 000-8zm8.9 5.4l-2-.3a7 7 0 01-.7 1.6l1.2 1.7-1.6 1.6-1.7-1.2a7 7 0 01-1.6.7l-.3 2h-2.4l-.3-2a7 7 0 01-1.6-.7l-1.7 1.2-1.6-1.6 1.2-1.7a7 7 0 01-.7-1.6l-2-.3v-2.4l2-.3a7 7 0 01.7-1.6L5.6 7.1l1.6-1.6 1.7 1.2a7 7 0 011.6-.7l.3-2h2.4l.3 2a7 7 0 011.6.7l1.7-1.2 1.6 1.6-1.2 1.7a7 7 0 01.7 1.6l2 .3z',
   };
   const ico = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICON[k] + '"/></svg>';
@@ -111,7 +112,7 @@
 
   // ---------- navegación ----------
   const VIEWS = [
-    ['inicio', 'Inicio'], ['asistente', 'Asistente'], ['pipeline', 'Pipeline'], ['contactos', 'Contactos'], ['tareas', 'Tareas'], ['agenda', 'Agenda'], ['cotizaciones', 'Cotizaciones'], ['simulador', 'Simulador'],
+    ['inicio', 'Inicio'], ['asistente', 'Asistente'], ['pipeline', 'Pipeline'], ['contactos', 'Contactos'], ['tareas', 'Tareas'], ['agenda', 'Agenda'], ['lotes', 'Lotes y precios'], ['cotizaciones', 'Cotizaciones'], ['simulador', 'Simulador'],
     ['reportes', 'Reportes'], ['marketing', 'Análisis de marketing', () => can('reportes')], ['automatizaciones', 'Automatización', () => can('automatizaciones') || can('plantillas')], ['config', 'Configuración'],
   ];
   function buildNav() {
@@ -244,7 +245,7 @@
     if (!S) return;
     $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === view));
     $('#vtitle').textContent = (VIEWS.find(v => v[0] === view) || [, ''])[1];
-    const fn = { inicio, asistente, pipeline, contactos, tareas, agenda, cotizaciones, simulador, reportes, marketing, automatizaciones, config }[view] || inicio;
+    const fn = { inicio, asistente, pipeline, contactos, tareas, agenda, lotes, cotizaciones, simulador, reportes, marketing, automatizaciones, config }[view] || inicio;
     fn($('#main'));
     campana();
   }
@@ -294,7 +295,7 @@
     m.innerHTML =
       '<p class="hello">Hola ' + esc(S.me.nombre.split(' ')[0]) + '. ' + (misT.length ? 'Tienes <b>' + misT.length + '</b> tarea' + (misT.length > 1 ? 's' : '') + ' para hoy.' : 'Estás al día con tus tareas.') + '</p>' + '<div id="pushBan"></div>' +
       '<div class="kpis">' + k(L.filter(l => l.creado.slice(0, 7) === mes).length, 'Leads este mes', L.length + ' en total', 'contactos') + k(nuevos.length, 'Sin contactar', nuevos.length ? 'el más antiguo hace ' + ago(nuevos[nuevos.length - 1].creado) : '', 'pipeline') +
-      k(vis.length, 'Visitas 7 días', '', 'agenda') + k(qOpen.length, 'Cotizaciones abiertas', fUF(qOpen.reduce((s, q) => s + q.precio_uf, 0)), 'cotizaciones') + k(vendMes.length, 'Ventas este mes', '', 'reportes') + k(disp.length + ' / ' + S.config.sitios.length, 'Sitios disponibles', '', 'cotizaciones') + '</div>' +
+      k(vis.length, 'Visitas 7 días', '', 'agenda') + k(qOpen.length, 'Cotizaciones abiertas', fM(qOpen.reduce((s, q) => s + q.precio_uf * ((q.cond && q.cond.uf) || S.config.pago.uf), 0)), 'cotizaciones') + k(vendMes.length, 'Ventas este mes', '', 'reportes') + k(disp.length + ' / ' + S.config.sitios.length, 'Sitios disponibles', '', 'lotes') + '</div>' +
       pautaCard() + proyCard() +
       '<div class="grid2">' +
       '<div class="card"><h3>Mis tareas de hoy y atrasadas <a href="#/tareas">ver todas</a></h3>' + taskList(misT.slice(0, 10), true) + '</div>' +
@@ -391,7 +392,7 @@
     m.innerHTML = filterBar('pipe', '<label class="chkl"><input type="checkbox" id="phide"' + (hide ? ' checked' : '') + '> Ocultar perdidos</label>') + '<div class="kanban" id="kanban">' + S.etapas.filter(e => !(hide && e === 'perdido')).map(e => {
       const c = L.filter(l => l.etapa === e).sort((a, b) => (b.puntaje || 0) - (a.puntaje || 0));
       const uf = c.reduce((s, l) => s + (+l.valor || 0), 0);
-      return '<div class="col" data-e="' + e + '"><h4>' + S.etapa_n[e] + '<span>' + c.length + (uf ? ' · ' + fUF(uf) : '') + '</span></h4><div class="cards">' + c.map(card).join('') + '</div></div>';
+      return '<div class="col" data-e="' + e + '"><h4>' + S.etapa_n[e] + '<span>' + c.length + (uf ? ' · ' + fM(uf * S.config.pago.uf) : '') + '</span></h4><div class="cards">' + c.map(card).join('') + '</div></div>';
     }).join('') + '</div>';
     bindFilters(m); $('#phide').onchange = e => { F.pipeHide = e.target.checked ? '' : 'no'; saveF(); render(); };
     let drag = null;
@@ -509,14 +510,111 @@
       '<h3 class="cz-tit">Cotizaciones guardadas</h3>' +
       '<div class="tools">' + seg('cot', [['', 'Todas (' + S.quotes.length + ')'], ['borrador', 'Borradores'], ['por_aprobar', 'Por aprobar (' + sum(['por_aprobar']).length + ')'], ['enviada', 'Enviadas'], ['vista', 'Vistas'], ['aceptada', 'Aceptadas'], ['rechazada', 'Rechazadas'], ['vencida', 'Vencidas']], f) + '</div>' +
       '<div class="tablewrap"><table class="tbl"><thead><tr><th>N°</th><th>Fecha</th><th>Cliente</th><th>Sitio</th><th>Precio</th><th>Pago</th><th>Estado</th><th>Vistas</th><th>Vence</th><th>Ejecutivo</th></tr></thead><tbody>' +
-      (Q.map(q => '<tr data-quote="' + q.id + '"><td><b>' + esc(q.num) + '</b></td><td>' + fdate(q.fecha) + '</td><td>' + esc(q.cliente.nombre + ' ' + q.cliente.apellido) + '</td><td>' + esc(q.sitio_id) + '</td><td>' + fUF(q.precio_uf) + (q.sitio && q.sitio.uf > q.precio_uf ? '<br><small>lista ' + fUF(q.sitio.uf) + '</small>' : '') + '</td><td>' + (FORMA[q.cond.forma] || 'Todas') + (q.cond.dcto ? '<br><small>contado −' + n1(q.cond.dcto) + '%</small>' : '') + '</td><td><span class="qe ' + q.estado + '">' + QE[q.estado] + '</span></td><td>' + ((q.vistas || []).length || '—') + '</td><td>' + fdate(q.vence) + '</td><td>' + esc(q.ejecutivo.nombre) + '</td></tr>').join('') || '<tr><td colspan="10" class="empty">Todavía no hay cotizaciones</td></tr>') + '</tbody></table></div>';
+      (Q.map(q => '<tr data-quote="' + q.id + '"><td><b>' + esc(q.num) + '</b></td><td>' + fdate(q.fecha) + '</td><td>' + esc(q.cliente.nombre + ' ' + q.cliente.apellido) + '</td><td>' + esc(q.sitio_id) + '</td><td>' + qP(q) + (q.sitio && q.sitio.uf > q.precio_uf + 1e-4 ? '<br><small>lista ' + fP(q.sitio.uf, q.cond.uf) + '</small>' : '') + '</td><td>' + (FORMA[q.cond.forma] || 'Todas') + (q.cond.dcto ? '<br><small>contado −' + n1(q.cond.dcto) + '%</small>' : '') + '</td><td><span class="qe ' + q.estado + '">' + QE[q.estado] + '</span></td><td>' + ((q.vistas || []).length || '—') + '</td><td>' + fdate(q.vence) + '</td><td>' + esc(q.ejecutivo.nombre) + '</td></tr>').join('') || '<tr><td colspan="10" class="empty">Todavía no hay cotizaciones</td></tr>') + '</tbody></table></div>';
     bindSeg(m);
     if (can('cotizar')) cotizador($('#czv', m), CZ, { editable: true, picker: true });
   }
 
+  // ---------- lotes y precios: plano de loteo, fichas y lista para enviar ----------
+  const lotUrl = (id, ver) => location.origin + '/api/lotes?k=' + S.lotk + (id ? '&s=' + encodeURIComponent(id) : '') + (ver ? '&ver=1' : '');
+  const lotDisp = () => S.config.sitios.filter(s => s.estado === 'disponible' && clpS(s));
+  const lotM2 = s => nf(s.m2, 2) + ' m²';
+  const saludo = l => 'Hola' + (l ? ' ' + (l.nombre || '').split(' ')[0] : '') + ', ';
+  // Texto para WhatsApp o correo: con id va un sitio; sin id, la lista completa.
+  function lotTxt(id, l) {
+    const s = id && S.config.sitios.find(x => x.id === id), pie = +S.config.pago.pieDir || 20;
+    if (s) return saludo(l) + 'te comparto el sitio ' + s.id + ' de ' + PRY().nombre + ':\n\n• Sector ' + s.sector + '\n• ' + lotM2(s) + '\n• ' + fCLP(clpS(s)) + '\n• Pie de ' + pie + '% (' + fCLP(clpS(s) * pie / 100) + ') y saldo en cuotas con crédito directo, según cada caso\n\nFicha con el plano: ' + lotUrl(s.id, 1);
+    return saludo(l) + 'te comparto los sitios disponibles de ' + PRY().nombre + ':\n\n' + lotDisp().map(x => '• ' + x.id + ' · ' + x.sector + ' · ' + lotM2(x) + ' · ' + fCLP(clpS(x))).join('\n') + '\n\nPlano y lista de precios: ' + lotUrl('', 1);
+  }
+  const lotNom = id => id ? 'ficha del sitio ' + id : 'lista de precios';
+  const lotWa = (id, l) => l && l.telefono ? waLink(l, lotTxt(id, l)) : 'https://wa.me/?text=' + encodeURIComponent(lotTxt(id, l));
+  const lotMail = (id, l) => 'mailto:' + (l ? l.email : '') + '?subject=' + encodeURIComponent(id ? 'Sitio ' + id + ' · ' + PRY().nombre : 'Sitios disponibles y precios · ' + PRY().nombre) + '&body=' + encodeURIComponent(lotTxt(id, l) + '\n\n' + firmaTxt());
+  const lotReg = (id, l, via) => { if (l) setTimeout(() => update(l.id, { evento: { tipo: via, txt: (via === 'email' ? 'Correo: ' : 'WhatsApp: ') + lotNom(id) } }, 'Envío registrado en la ficha de ' + (l.nombre || '').split(' ')[0]), 300); };
+  // Contorno de los lotes sobre el plano (medidas en % del ancho y alto).
+  function lotSvg(cual, k) {
+    const im = PRY().planos[cual];
+    return '<svg viewBox="0 0 ' + im.w + ' ' + im.h + '" role="img" aria-label="Plano de loteo"><image href="/cotizacion-assets/' + im.img + '" width="' + im.w + '" height="' + im.h + '"/>' +
+      S.config.sitios.map(s => { const p = ((PRY().lotes || {})[s.id] || {})[k]; if (!p || s.estado === 'bloqueado') return '';
+        const xs = p.map(q => q[0]), ys = p.map(q => q[1]), cx = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 200 * im.w, cy = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 200 * im.h;
+        return '<g class="lt ' + s.estado + '" data-lt="' + esc(s.id) + '" tabindex="0" role="button" aria-label="Sitio ' + esc(s.id) + '"><polygon points="' + p.map(q => (q[0] / 100 * im.w).toFixed(1) + ',' + (q[1] / 100 * im.h).toFixed(1)).join(' ') + '"/><rect x="' + (cx - 29) + '" y="' + (cy - 12) + '" width="58" height="24"/><text x="' + cx + '" y="' + (cy + 6) + '">' + esc(s.id) + '</text></g>'; }).join('') + '</svg>';
+  }
+  // Imagen (JPG 1080×1350) para mandar por WhatsApp o subir a historias. Con id: ficha; sin id: lista con plano.
+  function lotImagen(id) {
+    const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('No se pudo cargar el plano')); i.src = src; });
+    const s = id && S.config.sitios.find(x => x.id === id), G = PRY().planos, pk = s ? (G[s.plano] ? s.plano : 'general') : 'general', W = 1080, H = 1350;
+    return Promise.all([img('/cotizacion-assets/' + G[pk].img), img('/cotizacion-assets/logo-blanco.svg'), document.fonts.load('300 40px Lato'), document.fonts.load('400 40px Lato')]).then(([pl, logo]) => {
+      const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+      const t = (txt, px, py, size, col, o) => { o = o || {}; x.font = (o.w || 300) + ' ' + size + 'px Lato, sans-serif'; x.fillStyle = col; x.textAlign = o.a || 'left'; x.fillText(txt, px, py); };
+      const box = (px, py, w, h, col) => { x.fillStyle = col; x.fillRect(px, py, w, h); };
+      box(0, 0, W, H, '#fff');
+      // plano: se muestra la zona [y0, y1] del alto (en %) ajustada a la caja
+      const plano = (bx, by, bw, bh, foco) => {
+        const e = Math.min(bw / pl.width, bh / pl.height), iw = pl.width * e, ih = pl.height * e, ox = bx + (bw - iw) / 2, oy = by + (bh - ih) / 2;
+        x.drawImage(pl, ox, oy, iw, ih);
+        S.config.sitios.forEach(z => { const p = ((PRY().lotes || {})[z.id] || {})[pk === 'general' ? 'g' : 's']; if (!p || z.estado === 'bloqueado' || (pk !== 'general' && z.plano !== pk)) return;
+          const off = z.estado !== 'disponible', on = !foco || foco === z.id;
+          x.beginPath(); p.forEach((q, i) => x[i ? 'lineTo' : 'moveTo'](ox + q[0] / 100 * iw, oy + q[1] / 100 * ih)); x.closePath();
+          if (off && z.id !== foco) { x.fillStyle = 'rgba(189,189,189,.92)'; x.fill(); return; }
+          if (!on) return;
+          if (foco) { x.fillStyle = 'rgba(255,153,102,.85)'; x.fill(); } x.strokeStyle = '#c8602f'; x.lineWidth = foco ? 5 : 3; x.stroke();
+          const xs = p.map(q => q[0]), ys = p.map(q => q[1]), cx = ox + (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 200 * iw, cy = oy + (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 200 * ih, f = foco ? 30 : 17;
+          x.font = '400 ' + f + 'px Lato, sans-serif'; const tw = x.measureText(z.id).width; box(cx - tw / 2 - f * .5, cy - f * .8, tw + f, f * 1.6, '#2b2e35'); t(z.id, cx, cy + f * .35, f, '#fff', { w: 400, a: 'center' }); });
+      };
+      box(0, 0, W, 120, '#2b2e35'); const lh = 58, lw = lh * (logo.width / logo.height || 5.1); x.drawImage(logo, 60, 31, lw, lh);
+      t('Playa Grande de Tongoy', W - 60, 70, 26, '#ff9966', { w: 400, a: 'right' });
+      if (s) {
+        plano(40, 140, W - 80, 640, s.id); box(0, 800, W, H - 800, '#f6f3ee');
+        t(('Sector ' + s.sector).toUpperCase(), 60, 862, 24, '#c8602f', { w: 400 }); t('Sitio ' + s.id, 60, 942, 74, '#24272d'); box(60, 968, 170, 5, '#ff9966');
+        t(lotM2(s), W - 60, 942, 44, '#24272d', { a: 'right' });
+        box(60, 1005, W - 120, 150, '#ff9966'); t(s.estado === 'disponible' ? fCLP(clpS(s)) : SE[s.estado], W / 2, 1108, 84, '#fff', { a: 'center', w: 400 });
+        const pie = +S.config.pago.pieDir || 20; if (s.estado === 'disponible') { t('Pie ' + pie + '%: ' + fCLP(clpS(s) * pie / 100) + ' · saldo en cuotas con crédito directo', W / 2, 1208, 30, '#24272d', { a: 'center', w: 400 }); }
+      } else {
+        const D = lotDisp(); plano(20, 140, 640, 940); t('LOTES', 680, 215, 58, '#24272d'); t('DISPONIBLES', 680, 275, 54, '#24272d'); box(680, 300, 150, 5, '#ff9966');
+        const paso = Math.min(122, 750 / Math.max(1, D.length)); let y = 372;
+        D.forEach(z => { t(z.id, 680, y, 34, '#c8602f', { w: 400 }); t(nf(z.m2) + ' m²', W - 50, y, 25, '#5e5b58', { a: 'right' }); t(fCLP(clpS(z)), 680, y + 46, 42, '#24272d', { w: 400 }); box(680, y + 66, W - 730, 1.5, '#d9d7d3'); y += paso; });
+        box(0, 1110, W, H - 1110, '#f6f3ee'); t('Pie de ' + (+S.config.pago.pieDir || 20) + '% y saldo en cuotas con crédito directo', W / 2, 1172, 34, '#24272d', { a: 'center', w: 400 }); t('Descuento por pago al contado', W / 2, 1216, 30, '#5e5b58', { a: 'center' });
+      }
+      const E = S.config.empresa || {}; box(0, 1250, W, 100, '#2b2e35'); t('WhatsApp ' + (E.wa || '') + '  ·  ' + (E.email || ''), W / 2, 1296, 29, '#fff', { a: 'center', w: 400 });
+      t('Precios en pesos al ' + fFecha(today()) + ', sujetos a disponibilidad. Plano referencial.', W / 2, 1330, 20, '#b9bcc2', { a: 'center', w: 400 });
+      return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('No se pudo crear la imagen')), 'image/jpeg', 0.92));
+    });
+  }
+  // En el celular abre el menú de compartir (WhatsApp con la imagen adjunta); en el computador la descarga.
+  function lotCompartir(id) {
+    toast('Preparando la imagen…');
+    return lotImagen(id).then(b => {
+      const n = (PRY().corto || 'lotes') + '-' + (id ? 'sitio-' + id : 'lotes-y-precios') + '.jpg', f = new File([b], n, { type: 'image/jpeg' });
+      const baja = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Imagen descargada: ' + n); };
+      if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(e => { if (e.name !== 'AbortError') baja(); });
+      baja();
+    }).catch(e => toast(e.message));
+  }
+  const copiar = (t, ok) => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(ok), () => prompt('Copia el texto:', t));
+  let ltSel = '', ltCli = '';
+  const cliTxt = l => l.nombre + ' · ' + (l.telefono || l.email || '');
+  function lotes(m) {
+    const L = S.config.sitios.filter(s => s.estado !== 'bloqueado'), cli = () => S.leads.find(l => cliTxt(l) === ltCli);
+    const acc = id => '<a class="btn sm wa" target="_blank" rel="noopener" data-lw="' + esc(id) + '">WhatsApp</a><a class="btn sm line" data-lm="' + esc(id) + '">Correo</a><button class="btn sm line" type="button" data-li="' + esc(id) + '">Imagen</button><a class="btn sm line" href="' + lotUrl(id) + '">PDF</a><button class="lnk" type="button" data-lc="' + esc(id) + '">Copiar texto</button>';
+    m.innerHTML = '<div class="card ltop"><div><h3>Lista de precios completa</h3><p class="hint">Plano de loteo, sitios disponibles y precios en pesos. Siempre sale con lo que está vigente en el CRM.</p><div class="ltacc">' + acc('') + '<a class="lnk" target="_blank" rel="noopener" href="' + lotUrl('', 1) + '">Ver PDF</a></div></div>' +
+      '<label>¿A quién se lo mandas? (opcional)<input list="ltL" id="ltcli" placeholder="Escribe nombre o teléfono" value="' + esc(ltCli) + '"><datalist id="ltL">' + S.leads.filter(activo).map(l => '<option value="' + esc(cliTxt(l)) + '">').join('') + '</datalist><small class="hint">Si eliges un cliente, el mensaje va con su nombre y queda registrado en su ficha.</small></label></div>' +
+      '<div class="ltg"><div class="card ltmap">' + lotSvg('general', 'g') + '</div><div class="ltl">' +
+      L.map(s => '<div class="card ltc ' + s.estado + '" data-ltc="' + esc(s.id) + '"><div class="lth"><b>' + esc(s.id) + '</b><span>' + esc(s.sector) + ' · ' + lotM2(s) + '</span><span class="qe ' + (s.estado === 'disponible' ? 'aceptada' : 'vencida') + '">' + SE[s.estado] + '</span></div><div class="ltp">' + fCLP(clpS(s)) + '<small>pie ' + nf(S.config.pago.pieDir) + '%: ' + fCLP(clpS(s) * S.config.pago.pieDir / 100) + '</small></div>' + (s.estado === 'disponible' ? '<div class="ltacc">' + acc(s.id) + '</div>' : '') + '</div>').join('') + '</div></div>' + (can('sitios') ? '<p class="hint">Los precios y estados se cambian en Configuración › Sitios y precios.</p>' : '');
+    const links = () => { const l = cli(); $$('[data-lw]', m).forEach(a => a.href = lotWa(a.dataset.lw, l)); $$('[data-lm]', m).forEach(a => a.href = lotMail(a.dataset.lm, l)); };
+    const pinta = () => { $$('[data-lt]', m).forEach(g => g.classList.toggle('on', g.dataset.lt === ltSel)); $$('[data-ltc]', m).forEach(d => d.classList.toggle('on', d.dataset.ltc === ltSel)); };
+    links(); pinta();
+    $('#ltcli', m).oninput = e => { ltCli = e.target.value; links(); };
+    const elige = id => { ltSel = id; pinta(); const d = $$('[data-ltc]', m).find(z => z.dataset.ltc === id); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+    $$('[data-lt]', m).forEach(g => { g.onclick = () => elige(g.dataset.lt); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); elige(g.dataset.lt); } }; });
+    $$('[data-ltc]', m).forEach(d => d.addEventListener('mouseenter', () => { ltSel = d.dataset.ltc; pinta(); }));
+    $$('[data-lw]', m).forEach(a => a.addEventListener('click', () => lotReg(a.dataset.lw, cli(), 'whatsapp')));
+    $$('[data-lm]', m).forEach(a => a.addEventListener('click', () => lotReg(a.dataset.lm, cli(), 'email')));
+    $$('[data-li]', m).forEach(b => b.onclick = () => lotCompartir(b.dataset.li));
+    $$('[data-lc]', m).forEach(b => b.onclick = () => copiar(lotTxt(b.dataset.lc, cli()), 'Copiado: pégalo donde quieras'));
+  }
+
   // ---------- cotizador (se usa en la pestaña Cotizaciones y en la ficha «Cotizar») ----------
   const FORMA = { contado: 'Contado', directo: 'Crédito directo', hipotecario: 'Crédito hipotecario' };
-  const r2 = v => Math.round(v * 100) / 100, n1 = v => Number(v || 0).toLocaleString('es-CL', { maximumFractionDigits: 1 });
+  const r2 = v => Math.round(v * 100) / 100, r6 = v => Math.round(v * 1e6) / 1e6, n1 = v => Number(v || 0).toLocaleString('es-CL', { maximumFractionDigits: 1 });
   const DTOPE = () => +S.config.pago.dctoTope || 10; // tope de los deslizadores de descuento · PROPUESTA, la gerencia define el rango
   function cotEstado(q, lead) {
     const P = S.config.pago, c = q ? q.cond : P;
@@ -526,7 +624,7 @@
     const fLead = lead && { contado: 'contado', credito_hipotecario: 'hipotecario', financiamiento_directo: 'directo' }[lead.pago];
     return {
       sitio: sid, tramo: ((S.config.sitios.find(s => s.id === sid) || {}).sector) || '', min: 0, max: 0, todos: false, forma: (q && c.forma) || fLead || 'directo',
-      dLista: q && lista > q.precio_uf ? r2((1 - q.precio_uf / lista) * 100) : 0,
+      dLista: q && lista > q.precio_uf + 1e-4 ? r2((1 - q.precio_uf / lista) * 100) : 0,
       dcto: +c.dcto || 0, pieDir: +c.pieDir || 20, cuotasDir: +c.cuotasDir || 48, tasaDir: +c.tasaDir || 0,
       pieHip: +c.pieHip || 20, aniosHip: +c.aniosHip || 20, tasaHip: +c.tasaHip || 0,
       reserva: +c.reserva || 0, validez: +c.validez || 15, uf: +c.uf || P.uf, borrador: !!c.borrador, cli: '',
@@ -534,7 +632,7 @@
   }
   function cotCalc(st) {
     const s = S.config.sitios.find(x => x.id === st.sitio); if (!s) return null;
-    const lista = s.uf, precio = r2(lista * (1 - st.dLista / 100));
+    const lista = +s.clp ? r6(s.clp / st.uf) : s.uf, precio = r6(lista * (1 - st.dLista / 100));
     const contado = precio * (1 - st.dcto / 100);
     const pieD = precio * st.pieDir / 100, capD = precio - pieD, cuoD = cuota(capD, st.tasaDir, st.cuotasDir);
     const pieH = precio * st.pieHip / 100, credH = precio - pieH, divH = cuota(credH, st.tasaHip, st.aniosHip * 12);
@@ -544,7 +642,7 @@
   function cotizador(root, st, o) {
     const P = S.config.pago, dis = o.editable ? '' : ' disabled';
     const vend = S.config.sitios.filter(s => s.estado !== 'bloqueado' && s.uf);
-    const lo = Math.floor(Math.min.apply(null, vend.map(s => s.uf)) / 10) * 10, hi = Math.ceil(Math.max.apply(null, vend.map(s => s.uf)) / 10) * 10;
+    const lo = Math.floor(Math.min.apply(null, vend.map(clpS)) / 1e6) * 1e6, hi = Math.ceil(Math.max.apply(null, vend.map(clpS)) / 1e6) * 1e6;
     if (!st.min || st.min < lo) st.min = lo; if (!st.max || st.max > hi) st.max = hi;
     const tramos = Array.from(new Set(vend.slice().sort((a, b) => a.uf - b.uf).map(s => s.sector)));
     const sl = (k, label, min, max, step, suf, quick) => '<div class="cz-sl"><div class="cz-slh"><span>' + label + '</span><output data-o="' + k + '"></output></div>' +
@@ -553,15 +651,15 @@
     const opts = (k, label, vals, suf) => '<div class="cz-sl"><div class="cz-slh"><span>' + label + '</span></div><div class="cz-q big">' + vals.map(v => '<button type="button" data-zq="' + k + '" data-v="' + v + '"' + dis + '>' + v + suf + '</button>').join('') + '</div></div>';
     const numf = (k, label, step) => '<label>' + label + '<input type="number" step="' + (step || 'any') + '" data-z="' + k + '" value="' + esc(st[k]) + '"' + dis + '></label>';
     root.innerHTML = '<div class="cotz' + (o.editable ? '' : ' ro') + '"><div class="cz-in">' +
-      '<section class="cz-step"><h4><i>1</i>Elige la sitio</h4>' +
+      '<section class="cz-step"><h4><i>1</i>Elige el sitio</h4>' +
         '<div class="cz-f"><div class="cz-q tr">' + [['', 'Todos']].concat(tramos.map(t => [t, t])).map(t => '<button type="button" data-zt="' + esc(t[0]) + '"' + dis + '>' + esc(t[1]) + '</button>').join('') + '</div>' +
         '<label class="cz-chk"><input type="checkbox" data-z="todos"' + (st.todos ? ' checked' : '') + dis + '> Ver reservados y vendidos</label></div>' +
-        '<div class="cz-sl"><div class="cz-slh"><span>Rango de precio</span><output data-o="rango"></output></div><div class="dual"><input type="range" data-z="min" min="' + lo + '" max="' + hi + '" step="10" value="' + st.min + '"' + dis + '><input type="range" data-z="max" min="' + lo + '" max="' + hi + '" step="10" value="' + st.max + '"' + dis + '></div></div>' +
+        '<div class="cz-sl"><div class="cz-slh"><span>Rango de precio</span><output data-o="rango"></output></div><div class="dual"><input type="range" data-z="min" min="' + lo + '" max="' + hi + '" step="1000000" value="' + st.min + '"' + dis + '><input type="range" data-z="max" min="' + lo + '" max="' + hi + '" step="1000000" value="' + st.max + '"' + dis + '></div></div>' +
         '<div class="cz-sitios" data-o="sitios"></div>' +
-        '<label class="cz-selw">o búscalo en la lista<select data-z="sitio"' + dis + '><option value="">Elige un sitio…</option>' + S.config.sitios.filter(s => s.estado !== 'bloqueado').map(s => '<option value="' + esc(s.id) + '"' + (s.id === st.sitio ? ' selected' : '') + '>Sitio ' + esc(s.id) + ' · ' + fUF(s.uf) + ' · ' + esc(s.sector) + (s.estado !== 'disponible' ? ' · ' + SE[s.estado] : '') + '</option>').join('') + '</select></label>' +
+        '<label class="cz-selw">o búscalo en la lista<select data-z="sitio"' + dis + '><option value="">Elige un sitio…</option>' + S.config.sitios.filter(s => s.estado !== 'bloqueado').map(s => '<option value="' + esc(s.id) + '"' + (s.id === st.sitio ? ' selected' : '') + '>Sitio ' + esc(s.id) + ' · ' + fCLP(clpS(s)) + ' · ' + esc(s.sector) + (s.estado !== 'disponible' ? ' · ' + SE[s.estado] : '') + '</option>').join('') + '</select></label>' +
       '</section>' +
       '<section class="cz-step"><h4><i>2</i>¿Cómo paga?</h4><div class="cz-formas">' +
-        [['contado', 'Contado', 'Sin crédito'], ['directo', 'Crédito directo', 'Pie + ' + st.cuotasDir + ' cuotas en UF'], ['hipotecario', 'Crédito hipotecario', 'Pie + banco']].map(x => '<button type="button" data-zf="' + x[0] + '"' + dis + '><b>' + x[1] + '</b><small' + (x[0] === 'directo' ? ' data-o="sub"' : '') + '>' + x[2] + '</small></button>').join('') + '</div></section>' +
+        [['contado', 'Contado', 'Sin crédito'], ['directo', 'Crédito directo', 'Pie + ' + st.cuotasDir + ' cuotas'], ['hipotecario', 'Crédito hipotecario', 'Pie + banco']].map(x => '<button type="button" data-zf="' + x[0] + '"' + dis + '><b>' + x[1] + '</b><small' + (x[0] === 'directo' ? ' data-o="sub"' : '') + '>' + x[2] + '</small></button>').join('') + '</div></section>' +
       '<section class="cz-step"><h4><i>3</i>Descuentos y pie</h4>' +
         sl('dLista', 'Descuento sobre precio lista', 0, DTOPE(), 0.5, '%', [0, 2, 3, 5, 8, 10].filter(v => v <= DTOPE())) +
         '<div data-fz="contado">' + sl('dcto', 'Descuento por pago contado', 0, DTOPE(), 0.5, '%', [0, 3, 5, 8, 10].filter(v => v <= DTOPE())) + '</div>' +
@@ -577,39 +675,39 @@
     const paint = () => {
       const x = cotCalc(st), maxV = +P.dctoMaxVendedor || 0;
       // sitios
-      const vis = vend.filter(s => (st.todos || s.estado === 'disponible' || s.id === st.sitio) && (!st.tramo || s.sector === st.tramo || s.id === st.sitio) && ((s.uf >= st.min && s.uf <= st.max) || s.id === st.sitio));
-      $('[data-o=sitios]', root).innerHTML = vis.length ? vis.map(s => '<button type="button" data-zs="' + esc(s.id) + '" class="' + s.estado + (s.id === st.sitio ? ' on' : '') + '"' + (o.editable && s.estado === 'disponible' ? '' : (s.id === st.sitio ? '' : ' disabled')) + '><b>' + esc(s.id) + '</b><span>' + nf(s.uf) + '</span>' + (s.estado !== 'disponible' ? '<em>' + SE[s.estado] + '</em>' : '') + '</button>').join('') : '<p class="empty">Ninguna sitio en ese rango</p>';
-      $('[data-o=rango]', root).textContent = fUF(st.min) + ' a ' + fUF(st.max) + ' · ' + vis.filter(s => s.estado === 'disponible').length + ' disponibles';
+      const vis = vend.filter(s => (st.todos || s.estado === 'disponible' || s.id === st.sitio) && (!st.tramo || s.sector === st.tramo || s.id === st.sitio) && ((clpS(s) >= st.min && clpS(s) <= st.max) || s.id === st.sitio));
+      $('[data-o=sitios]', root).innerHTML = vis.length ? vis.map(s => '<button type="button" data-zs="' + esc(s.id) + '" class="' + s.estado + (s.id === st.sitio ? ' on' : '') + '"' + (o.editable && s.estado === 'disponible' ? '' : (s.id === st.sitio ? '' : ' disabled')) + '><b>' + esc(s.id) + '</b><span>' + fM(clpS(s)) + '</span>' + (s.estado !== 'disponible' ? '<em>' + SE[s.estado] + '</em>' : '') + '</button>').join('') : '<p class="empty">Ningún sitio en ese rango</p>';
+      $('[data-o=rango]', root).textContent = fM(st.min) + ' a ' + fM(st.max) + ' · ' + vis.filter(s => s.estado === 'disponible').length + ' disponibles';
       $$('[data-zt]', root).forEach(b => b.classList.toggle('on', b.dataset.zt === st.tramo));
       $$('[data-zf]', root).forEach(b => b.classList.toggle('on', b.dataset.zf === st.forma));
       $$('[data-fz]', root).forEach(d => d.hidden = d.dataset.fz !== st.forma);
       $$('[data-zq]', root).forEach(b => b.classList.toggle('on', +b.dataset.v === +st[b.dataset.zq]));
       $$('input[type=range][data-z]', root).forEach(i => { if (+i.value !== +st[i.dataset.z]) i.value = st[i.dataset.z]; });
       const sel = $('select[data-z=sitio]', root); if (sel.value !== st.sitio) sel.value = st.sitio;
-      $('[data-o=sub]', root).textContent = 'Pie + ' + st.cuotasDir + ' cuotas en UF';
-      const lbl = { dLista: n1(st.dLista) + '%' + (x && st.dLista ? ' · −' + fUF(x.lista - x.precio, 2) : ''), dcto: n1(st.dcto) + '%' + (x && st.dcto ? ' · −' + fUF(x.precio - x.contado, 2) : ''), pieDir: nf(st.pieDir) + '%' + (x ? ' · ' + fUF(x.pieD, 2) : ''), pieHip: nf(st.pieHip) + '%' + (x ? ' · ' + fUF(x.pieH, 2) : '') };
+      $('[data-o=sub]', root).textContent = 'Pie + ' + st.cuotasDir + ' cuotas';
+      const lbl = { dLista: n1(st.dLista) + '%' + (x && st.dLista ? ' · −' + fP(x.lista - x.precio, st.uf) : ''), dcto: n1(st.dcto) + '%' + (x && st.dcto ? ' · −' + fP(x.precio - x.contado, st.uf) : ''), pieDir: nf(st.pieDir) + '%' + (x ? ' · ' + fP(x.pieD, st.uf) : ''), pieHip: nf(st.pieHip) + '%' + (x ? ' · ' + fP(x.pieH, st.uf) : '') };
       Object.keys(lbl).forEach(k => { const e = $('[data-o=' + k + ']', root); if (e) { e.textContent = lbl[k]; e.className = (k === 'dLista' || k === 'dcto') && st[k] > maxV && !can('aprobar') ? 'warn' : ''; } });
       // resultado
-      if (!x) { out.innerHTML = '<div class="cz-empty"><b>Elige un sitio</b><p>Toca un sitio de la lista o búscalo en el menú. El resultado aparece aquí al instante, en UF y en pesos.</p></div>'; return; }
+      if (!x) { out.innerHTML = '<div class="cz-empty"><b>Elige un sitio</b><p>Toca un sitio de la lista o búscalo en el menú. El resultado aparece aquí al instante, en pesos.</p></div>'; return; }
       const u = st.uf, $c = v => fCLP(v * u), fila = (t, a, b, cls) => '<div class="cz-r' + (cls ? ' ' + cls : '') + '"><span>' + t + '</span><b>' + a + '</b><small>' + (b || '') + '</small></div>';
       let big = '';
-      if (st.forma === 'contado') big = fila('Paga al contado', fUF(x.contado, 2), $c(x.contado), 'big') + fila('Reserva (se descuenta)', fUF(st.reserva), $c(st.reserva)) + fila('Saldo a la escritura', fUF(x.contado - st.reserva, 2), $c(x.contado - st.reserva)) + (x.lista - x.contado > 0.005 ? fila('Ahorro total vs. lista', fUF(x.lista - x.contado, 2), $c(x.lista - x.contado), 'ok') : '');
-      if (st.forma === 'directo') big = fila(st.cuotasDir + ' cuotas mensuales de', fUF(x.cuoD, 2), '≈ ' + $c(x.cuoD) + ' al mes', 'big') + fila('Pie ' + nf(st.pieDir) + '% (incluye reserva de ' + fUF(st.reserva) + ')', fUF(x.pieD, 2), $c(x.pieD)) + fila('Saldo financiado', fUF(x.capD, 2), $c(x.capD)) + fila('Total de las cuotas', fUF(x.totD, 2), 'intereses ' + fUF(x.intD, 2) + ' · tasa ' + nf(st.tasaDir, 2) + '%');
-      if (st.forma === 'hipotecario') big = fila('Dividendo aprox. (' + st.aniosHip + ' años)', fUF(x.divH, 2), '≈ ' + $c(x.divH) + ' al mes', 'big') + fila('Pie ' + nf(st.pieHip) + '% (incluye reserva de ' + fUF(st.reserva) + ')', fUF(x.pieH, 2), $c(x.pieH)) + fila('Crédito del banco', fUF(x.credH, 2), $c(x.credH) + ' · tasa ref. ' + nf(st.tasaHip, 2) + '%');
+      if (st.forma === 'contado') big = fila('Paga al contado', $c(x.contado), '', 'big') + fila('Reserva (se descuenta)', $c(st.reserva)) + fila('Saldo a la escritura', $c(x.contado - st.reserva)) + (x.lista - x.contado > 0.005 ? fila('Ahorro total vs. lista', $c(x.lista - x.contado), '', 'ok') : '');
+      if (st.forma === 'directo') big = fila(st.cuotasDir + ' cuotas mensuales de', $c(x.cuoD), 'al mes', 'big') + fila('Pie ' + nf(st.pieDir) + '%', $c(x.pieD), 'incluye reserva de ' + $c(st.reserva)) + fila('Saldo financiado', $c(x.capD)) + fila('Total de las cuotas', $c(x.totD), 'intereses ' + $c(x.intD) + ' · tasa ' + nf(st.tasaDir, 2) + '%');
+      if (st.forma === 'hipotecario') big = fila('Dividendo aprox. (' + st.aniosHip + ' años)', $c(x.divH), 'al mes', 'big') + fila('Pie ' + nf(st.pieHip) + '%', $c(x.pieH), 'incluye reserva de ' + $c(st.reserva)) + fila('Crédito del banco', $c(x.credH), 'tasa ref. ' + nf(st.tasaHip, 2) + '%');
       out.innerHTML = '<div class="cz-sh"><div><small>' + esc(x.s.sector) + ' · ' + nf(x.s.m2) + ' m²</small><h3>Sitio ' + esc(x.s.id) + '</h3></div><span class="qe ' + (x.s.estado === 'disponible' ? 'aceptada' : 'vencida') + '">' + SE[x.s.estado] + '</span></div>' +
-        '<div class="cz-pr">' + fila('Precio lista', fUF(x.lista), $c(x.lista), st.dLista ? 'tach' : '') + (st.dLista ? fila('Descuento ' + n1(st.dLista) + '%', '− ' + fUF(x.lista - x.precio, 2), '− ' + $c(x.lista - x.precio)) + fila('Precio con descuento', fUF(x.precio, 2), $c(x.precio), 'fin') : '') + '</div>' +
+        '<div class="cz-pr">' + fila('Precio lista', $c(x.lista), '', st.dLista ? 'tach' : '') + (st.dLista ? fila('Descuento ' + n1(st.dLista) + '%', '− ' + $c(x.lista - x.precio)) + fila('Precio con descuento', $c(x.precio), '', 'fin') : '') + '</div>' +
         '<div class="cz-forma"><h5>' + FORMA[st.forma] + '</h5>' + big + '</div>' +
-        '<div class="cz-cmp">' + [['contado', 'Contado', fUF(x.contado, 0)], ['directo', 'Directo', fUF(x.cuoD, 1) + '/mes'], ['hipotecario', 'Hipotecario', fUF(x.divH, 1) + '/mes']].map(c => '<button type="button" data-zf="' + c[0] + '" class="' + (c[0] === st.forma ? 'on' : '') + '"' + dis + '><small>' + c[1] + '</small><b>' + c[2] + '</b></button>').join('') + '</div>' +
+        '<div class="cz-cmp">' + [['contado', 'Contado', fM(x.contado * u)], ['directo', 'Directo', $c(x.cuoD) + '/mes'], ['hipotecario', 'Hipotecario', $c(x.divH) + '/mes']].map(c => '<button type="button" data-zf="' + c[0] + '" class="' + (c[0] === st.forma ? 'on' : '') + '"' + dis + '><small>' + c[1] + '</small><b>' + c[2] + '</b></button>').join('') + '</div>' +
         (czAprob(st) ? '<p class="cz-warn">Con descuento ' + (maxV ? 'sobre ' + n1(maxV) + '%' : '') + ' la cotización queda «por aprobar» por jefatura antes de enviarse.</p>' : '') +
-        '<p class="hint">UF usada: $' + nf(u, 2) + (u === S.config.pago.uf ? ' (' + ufTxt().split(':')[0] + ')' : '') + '. Pesos referenciales: cada pago se hace a la UF del día de pago. ' + (st.forma === 'hipotecario' ? 'El dividendo lo fija el banco. ' : '') + (st.borrador ? 'Condiciones marcadas «por confirmar».' : '') + '</p>' +
+        '<p class="hint">Valores en pesos. ' + (st.forma === 'directo' ? 'Cuota referencial: el reajuste, si corresponde, se define en la promesa. ' : '') + (st.forma === 'hipotecario' ? 'El dividendo lo fija el banco. ' : '') + (st.borrador ? 'Condiciones marcadas «por confirmar».' : '') + '</p>' +
         '<div class="cz-act"><button type="button" class="btn sm line" data-za="copiar">Copiar para WhatsApp</button>' + (o.picker ? '<span class="cz-cli"><input list="czL" data-z="cli" placeholder="Cliente: escribe nombre o teléfono" value="' + esc(st.cli) + '"><datalist id="czL">' + S.leads.filter(activo).map(l => '<option value="' + esc(l.nombre + ' · ' + (l.telefono || l.email || '')) + '">').join('') + '</datalist></span><button type="button" class="btn sm" data-za="crear">Crear cotización</button>' : '') + '</div>';
       $$('[data-zf]', out).forEach(b => b.onclick = () => { st.forma = b.dataset.zf; paint(); });
       $('[data-za=copiar]', out).onclick = () => {
-        const t = 'Sitio ' + x.s.id + ' de ' + PRY().nombre + ' (' + nf(x.s.m2) + ' m²): ' + (st.dLista ? 'precio lista ' + fUF(x.lista) + ', con ' + n1(st.dLista) + '% de descuento queda en ' : '') + fUF(x.precio, 2) + ' (' + $c(x.precio) + ' con la UF de hoy).\n' +
-          (st.forma === 'contado' ? 'Pagando al contado' + (st.dcto ? ' (' + n1(st.dcto) + '% de descuento)' : '') + ': ' + fUF(x.contado, 2) + ' (' + $c(x.contado) + ').\n' : '') +
-          (st.forma === 'directo' ? 'Pie ' + nf(st.pieDir) + '%: ' + fUF(x.pieD, 2) + ' (' + $c(x.pieD) + ').\n' + st.cuotasDir + ' cuotas mensuales de ' + fUF(x.cuoD, 2) + ' (unos ' + $c(x.cuoD) + ' al mes), tasa anual ' + nf(st.tasaDir, 2) + '%.\n' : '') +
-          (st.forma === 'hipotecario' ? 'Pie ' + nf(st.pieHip) + '%: ' + fUF(x.pieH, 2) + ' (' + $c(x.pieH) + '). Crédito hipotecario por ' + fUF(x.credH, 2) + ', dividendo aprox. ' + fUF(x.divH, 2) + ' (unos ' + $c(x.divH) + ' al mes, ' + st.aniosHip + ' años; lo fija el banco).\n' : '') +
-          'Reserva: ' + fUF(st.reserva) + '. Los pagos se hacen en pesos al valor de la UF de cada fecha. Simulación referencial.';
+        const t = 'Sitio ' + x.s.id + ' de ' + PRY().nombre + ' (' + nf(x.s.m2) + ' m²): ' + (st.dLista ? 'precio lista ' + $c(x.lista) + ', con ' + n1(st.dLista) + '% de descuento queda en ' : '') + $c(x.precio) + '.\n' +
+          (st.forma === 'contado' ? 'Pagando al contado' + (st.dcto ? ' (' + n1(st.dcto) + '% de descuento)' : '') + ': ' + $c(x.contado) + '.\n' : '') +
+          (st.forma === 'directo' ? 'Pie ' + nf(st.pieDir) + '%: ' + $c(x.pieD) + '.\n' + st.cuotasDir + ' cuotas mensuales de ' + $c(x.cuoD) + (st.tasaDir ? ', tasa anual ' + nf(st.tasaDir, 2) + '%' : '') + '.\n' : '') +
+          (st.forma === 'hipotecario' ? 'Pie ' + nf(st.pieHip) + '%: ' + $c(x.pieH) + '. Crédito hipotecario por ' + $c(x.credH) + ', dividendo aprox. ' + $c(x.divH) + ' al mes (' + st.aniosHip + ' años; lo fija el banco).\n' : '') +
+          'Reserva: ' + $c(st.reserva) + '. Simulación referencial, en pesos.';
         (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copiado: pégalo en WhatsApp'), () => { prompt('Copia el texto:', t); });
       };
       const cr = $('[data-za=crear]', out); if (cr) cr.onclick = () => {
@@ -647,7 +745,7 @@
     return { sitio_id: st.sitio, precio_uf: x && st.dLista ? x.precio : '', cond: { uf: st.uf, validez: st.validez, reserva: st.reserva, dcto: st.dcto, pieHip: st.pieHip, tasaHip: st.tasaHip, aniosHip: st.aniosHip, pieDir: st.pieDir, cuotasDir: st.cuotasDir, tasaDir: st.tasaDir, borrador: st.borrador, forma: st.forma } };
   }
 
-  // ---------- simulador de crédito (UF ↔ pesos con la UF del día) ----------
+  // ---------- simulador de crédito (en pesos) ----------
   // Misma fórmula que la planilla «Crédito UF 48 cuotas»: tasa anual efectiva → mensual (1+i)^(1/12)-1,
   // cuotas niveladas en UF, interés sobre saldo, primera cuota al mes. CAE estimada = tasa mensual × 12, sin cargos.
   function simular(precioUF, pie, n, tasa, uf) {
@@ -660,40 +758,39 @@
   function simulador(m) {
     const P = S.config.pago, disp = S.config.sitios.filter(s => s.estado === 'disponible').sort((a, b) => a.uf - b.uf);
     const st = F.sim || (F.sim = { sitio: (disp[0] || {}).id || '', uf: '', clp: '', pie: P.pieDir, n: P.cuotasDir, tasa: P.tasaDir });
-    m.innerHTML = '<div class="card narrow sim"><h3>Simulador de crédito directo</h3><p class="ufhoy">' + ufTxt() + (P.uf_fuente ? ' · ' + esc(P.uf_fuente) : '') + '</p>' +
-      '<form id="simf" class="f2"><label style="grid-column:1/-1">Sitio<select name="sitio"><option value="">Otro monto</option>' + disp.map(s => '<option value="' + esc(s.id) + '"' + (s.id === st.sitio ? ' selected' : '') + '>Sitio ' + esc(s.id) + ' · ' + fUF(s.uf) + ' · ' + fM(s.uf * P.uf) + '</option>').join('') + '</select></label>' +
-      '<label>Precio en UF<input name="uf" type="number" step="any" value="' + esc(st.uf) + '"></label><label>o precio en pesos<input name="clp" type="number" step="any" value="' + esc(st.clp) + '" placeholder="ej: 100000000"></label>' +
+    m.innerHTML = '<div class="card narrow sim"><h3>Simulador de crédito directo</h3>' +
+      '<form id="simf" class="f2"><label style="grid-column:1/-1">Sitio<select name="sitio"><option value="">Otro monto</option>' + disp.map(s => '<option value="' + esc(s.id) + '"' + (s.id === st.sitio ? ' selected' : '') + '>Sitio ' + esc(s.id) + ' · ' + fCLP(clpS(s)) + '</option>').join('') + '</select></label>' +
+      '<label style="grid-column:1/-1">o precio en pesos<input name="clp" type="number" step="any" value="' + esc(st.clp) + '" placeholder="ej: 100000000"></label>' +
       '<label>Pie (%)<input name="pie" type="number" step="any" value="' + esc(st.pie) + '"></label><label>Cuotas<input name="n" type="number" step="1" value="' + esc(st.n) + '"></label>' +
       '<label>Tasa anual (%)<input name="tasa" type="number" step="any" value="' + esc(st.tasa) + '"></label></form>' +
       '<div id="simr"></div></div>';
     const f = $('#simf'), out = $('#simr');
     const calc = ev => {
       const g = k => f.elements[k].value, s = S.config.sitios.find(x => x.id === g('sitio'));
-      if (ev && ev.target.name === 'sitio' && s) { f.elements.uf.value = ''; f.elements.clp.value = ''; }
-      if (ev && ev.target.name === 'uf' && g('uf')) { f.elements.sitio.value = ''; f.elements.clp.value = ''; }
-      if (ev && ev.target.name === 'clp' && g('clp')) { f.elements.sitio.value = ''; f.elements.uf.value = ''; }
+      if (ev && ev.target.name === 'sitio' && s) { f.elements.clp.value = ''; }
+      if (ev && ev.target.name === 'clp' && g('clp')) { f.elements.sitio.value = ''; }
       const s2 = S.config.sitios.find(x => x.id === g('sitio'));
-      const pUF = s2 ? s2.uf : +g('uf') || (+g('clp') / P.uf) || 0;
-      Object.assign(st, { sitio: g('sitio'), uf: g('uf'), clp: g('clp'), pie: g('pie'), n: g('n'), tasa: g('tasa') });
+      const pUF = s2 ? clpS(s2) / P.uf : (+g('clp') / P.uf) || 0;
+      Object.assign(st, { sitio: g('sitio'), clp: g('clp'), pie: g('pie'), n: g('n'), tasa: g('tasa') });
       if (!pUF || !+g('n')) { out.innerHTML = '<p class="hint">Elige un sitio o escribe un precio.</p>'; return; }
       const x = simular(pUF, +g('pie') || 0, +g('n'), +g('tasa') || 0, P.uf);
-      const row = (t, u, c, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + t + '</td><td>' + u + '</td><td>' + c + '</td></tr>';
-      out.innerHTML = '<table class="tbl simt"><thead><tr><th></th><th>UF</th><th>Pesos (UF del día)</th></tr></thead><tbody>' +
-        row('Precio' + (s2 ? ' sitio ' + esc(s2.id) : ''), fUF(x.precioUF, 2), fCLP(x.precioUF * P.uf)) +
-        row('Pie ' + nf(g('pie'), 2) + '%', fUF(x.pieUF, 2), x.clp(x.pieUF)) +
-        row('Capital financiado', fUF(x.cap, 2), x.clp(x.cap)) +
-        row('Cuota mensual (' + g('n') + ')', '<b>' + fUF(x.c, 4) + '</b>', '<b>' + x.clp(x.c) + '</b>', 'dest') +
-        row('Intereses totales', fUF(x.intereses, 2), x.clp(x.intereses)) +
-        row('Total de las cuotas', fUF(x.total, 2), x.clp(x.total)) + '</tbody></table>' +
-        '<p class="hint">Tasa anual ' + nf(g('tasa'), 2) + '% · mensual ' + nf(x.r * 100, 6) + '% · CAE estimada ' + nf(x.cae, 4) + '% (sin seguros ni gastos). Cada cuota se paga en pesos al valor de la UF de su vencimiento; los pesos de hoy son referenciales.</p>' +
+      const row = (t, c, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + t + '</td><td>' + c + '</td></tr>';
+      out.innerHTML = '<table class="tbl simt"><thead><tr><th></th><th>Pesos</th></tr></thead><tbody>' +
+        row('Precio' + (s2 ? ' sitio ' + esc(s2.id) : ''), fCLP(x.precioUF * P.uf)) +
+        row('Pie ' + nf(g('pie'), 2) + '%', x.clp(x.pieUF)) +
+        row('Capital financiado', x.clp(x.cap)) +
+        row('Cuota mensual (' + g('n') + ')', '<b>' + x.clp(x.c) + '</b>', 'dest') +
+        row('Intereses totales', x.clp(x.intereses)) +
+        row('Total de las cuotas', x.clp(x.total)) + '</tbody></table>' +
+        '<p class="hint">Tasa anual ' + nf(g('tasa'), 2) + '% · mensual ' + nf(x.r * 100, 6) + '% · CAE estimada ' + nf(x.cae, 4) + '% (sin seguros ni gastos). Valores en pesos, referenciales: el reajuste de las cuotas, si corresponde, se define en la promesa.</p>' +
         '<div class="row"><button class="btn sm" type="button" id="simcp">Copiar para WhatsApp</button></div>' +
         '<details class="qh"><summary>Ver las ' + x.filas.length + ' cuotas</summary><div class="tablewrap"><table class="tbl"><thead><tr><th>N°</th><th>Saldo inicial</th><th>Cuota</th><th>Capital</th><th>Interés</th><th>Saldo final</th></tr></thead><tbody>' +
-        x.filas.map(r => '<tr><td>' + r[0] + '</td><td>' + nf(r[1], 4) + '</td><td>' + nf(r[2], 4) + '</td><td>' + nf(r[3], 4) + '</td><td>' + nf(r[4], 4) + '</td><td>' + nf(r[5], 4) + '</td></tr>').join('') + '</tbody></table></div></details>';
+        x.filas.map(r => '<tr><td>' + r[0] + '</td><td>' + x.clp(r[1]) + '</td><td>' + x.clp(r[2]) + '</td><td>' + x.clp(r[3]) + '</td><td>' + x.clp(r[4]) + '</td><td>' + x.clp(r[5]) + '</td></tr>').join('') + '</tbody></table></div></details>';
       $('#simcp').onclick = () => {
-        const t = (s2 ? 'Sitio ' + s2.id + ' de ' + PRY().nombre + ': ' : 'Simulación: ') + fUF(x.precioUF, 2) + ' (' + fCLP(x.precioUF * P.uf) + ' con la UF de hoy).\n' +
-          'Pie ' + nf(g('pie'), 2) + '%: ' + fUF(x.pieUF, 2) + ' (' + x.clp(x.pieUF) + ').\n' +
-          g('n') + ' cuotas mensuales de ' + fUF(x.c, 2) + ' (unos ' + x.clp(x.c) + ' al mes), tasa anual ' + nf(g('tasa'), 2) + '%.\n' +
-          'Las cuotas se pagan en pesos al valor de la UF de cada mes. Simulación referencial, sin seguros ni gastos.';
+        const t = (s2 ? 'Sitio ' + s2.id + ' de ' + PRY().nombre + ': ' : 'Simulación: ') + x.clp(x.precioUF) + '.\n' +
+          'Pie ' + nf(g('pie'), 2) + '%: ' + x.clp(x.pieUF) + '.\n' +
+          g('n') + ' cuotas mensuales de ' + x.clp(x.c) + (+g('tasa') ? ', tasa anual ' + nf(g('tasa'), 2) + '%' : '') + '.\n' +
+          'Simulación referencial en pesos, sin seguros ni gastos.';
         (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copiado: pégalo en WhatsApp'), () => { prompt('Copia el texto:', t); });
       };
     };
@@ -728,7 +825,7 @@
     const val = n => form.elements[n] ? form.elements[n].value : '';
     form.onsubmit = e => {
       e.preventDefault();
-      if (!st.sitio) return toast('Elige una sitio');
+      if (!st.sitio) return toast('Elige un sitio');
       const b = $('button[type=submit]', form); if (b) b.disabled = true;
       api('quote_save', Object.assign(czPayload(st), { id: q && q.id, lead_id: lead.id, fecha: val('fecha'), notas: val('notas'), cliente: { nombre: val('c_nombre'), apellido: val('c_apellido'), rut: val('c_rut'), tel: val('c_tel'), mail: val('c_mail') } }))
         .then(r => { if (b) b.disabled = false; if (!r.ok) return toast(r.error || 'No se pudo guardar'); merge(r); toast(r.quote.estado === 'por_aprobar' ? 'Guardada: espera aprobación de jefatura' : 'Cotización ' + r.quote.num + ' guardada'); quoteModal(r.quote, r.lead); });
@@ -765,9 +862,9 @@
         return { u, n: mine.length, cont: mine.filter(l => l.primer_contacto).length, resp: median(resp), acts, tdone, late, vis, cots, ven: ven.length, venUF: ven.reduce((s, l) => s + (+l.valor || 0), 0), act: all.filter(activo).length };
       });
       const T = k => rows.reduce((s, r) => s + (r[k] || 0), 0);
-      html += '<div class="kpis">' + [['Leads nuevos', L.length], ['Contactados', pct(T('cont'), T('n'))], ['Respuesta mediana', hrs(median(rows.map(r => r.resp)))], ['Visitas', T('vis')], ['Cotizaciones', T('cots')], ['Ventas', T('ven') + (T('venUF') ? ' · ' + fUF(T('venUF')) : '')]].map(x => '<div class="kpi"><b>' + x[1] + '</b><span>' + x[0] + '</span></div>').join('') + '</div>' +
+      html += '<div class="kpis">' + [['Leads nuevos', L.length], ['Contactados', pct(T('cont'), T('n'))], ['Respuesta mediana', hrs(median(rows.map(r => r.resp)))], ['Visitas', T('vis')], ['Cotizaciones', T('cots')], ['Ventas', T('ven') + (T('venUF') ? ' · ' + fM(T('venUF') * S.config.pago.uf) : '')]].map(x => '<div class="kpi"><b>' + x[1] + '</b><span>' + x[0] + '</span></div>').join('') + '</div>' +
         '<div class="card"><h3>Equipo de ventas</h3><div class="tablewrap"><table class="tbl rep"><thead><tr><th>Vendedor</th><th>Leads asignados</th><th>Contactados</th><th>1ª respuesta (mediana)</th><th>Actividades</th><th>Tareas hechas</th><th>Tareas atrasadas</th><th>Visitas</th><th>Cotizaciones</th><th>Ventas</th><th>Conversión</th><th>Cartera activa</th></tr></thead><tbody>' +
-        rows.sort((a, b) => b.ven - a.ven || b.vis - a.vis || b.n - a.n).map(r => '<tr><td><span class="av sm">' + initials(r.u.nombre) + '</span> ' + esc(r.u.nombre) + '<br><small>' + esc((S.roles[r.u.rol] || {}).n || '') + '</small></td><td>' + r.n + '</td><td>' + pct(r.cont, r.n) + '</td><td class="' + (r.resp > 2 ? 'red' : r.resp != null ? 'green' : '') + '">' + hrs(r.resp) + '</td><td>' + r.acts + '</td><td>' + r.tdone + '</td><td class="' + (r.late ? 'red' : '') + '">' + r.late + '</td><td>' + r.vis + '</td><td>' + r.cots + '</td><td><b>' + r.ven + '</b>' + (r.venUF ? '<br><small>' + fUF(r.venUF) + '</small>' : '') + '</td><td>' + pct(r.ven, r.n) + '</td><td>' + r.act + '</td></tr>').join('') + '</tbody></table></div>' +
+        rows.sort((a, b) => b.ven - a.ven || b.vis - a.vis || b.n - a.n).map(r => '<tr><td><span class="av sm">' + initials(r.u.nombre) + '</span> ' + esc(r.u.nombre) + '<br><small>' + esc((S.roles[r.u.rol] || {}).n || '') + '</small></td><td>' + r.n + '</td><td>' + pct(r.cont, r.n) + '</td><td class="' + (r.resp > 2 ? 'red' : r.resp != null ? 'green' : '') + '">' + hrs(r.resp) + '</td><td>' + r.acts + '</td><td>' + r.tdone + '</td><td class="' + (r.late ? 'red' : '') + '">' + r.late + '</td><td>' + r.vis + '</td><td>' + r.cots + '</td><td><b>' + r.ven + '</b>' + (r.venUF ? '<br><small>' + fM(r.venUF * S.config.pago.uf) + '</small>' : '') + '</td><td>' + pct(r.ven, r.n) + '</td><td>' + r.act + '</td></tr>').join('') + '</tbody></table></div>' +
         '<p class="hint">1ª respuesta: tiempo entre que el lead se asigna y el primer contacto registrado (WhatsApp, llamada, tarea hecha o cambio de etapa). Meta sugerida: menos de 1 hora. Actividades: WhatsApp, llamadas, correos, notas y cotizaciones registradas en el período.</p></div>';
     }
     if (tab === 'campanas') {
@@ -919,12 +1016,12 @@
     return '<div class="card proy"><h3>' + (solo ? 'Mi proyección' : 'Meta comercial: ' + meta + ' sitios') + '</h3>' +
       '<div class="pbar"><i class="ok" style="width:' + prog + '%"></i><i class="esp" style="width:' + Math.max(0, progE - prog) + '%"></i></div>' +
       '<p class="hint"><b>' + vend.length + '</b> vendidos · <b>' + nf(espPipe, 1) + '</b> ventas esperadas del pipeline actual · <b>' + nf(fut90, 1) + '</b> esperadas de leads nuevos en 90 días · quedan <b>' + disp + '</b> sitios disponibles' + (resv ? ' y ' + resv + ' reservados' : '') + '.</p></div>' +
-      '<div class="kpis">' + [['Pipeline ponderado', fUF(espUF), fM(espUF * ufv) + ' con la UF de hoy'], ['Ventas esperadas (pipeline)', nf(espPipe, 1), act.length + ' leads activos'], ['Leads por semana', nf(ritmo, 1), 'últimas 4 semanas'], ['Conversión lead → venta', nf(conv * 100, 1) + '%', convHist ? 'histórica' : 'referencia (aún sin historia)'],
+      '<div class="kpis">' + [['Pipeline ponderado', fM(espUF * ufv), 'valor de los negocios × probabilidad'], ['Ventas esperadas (pipeline)', nf(espPipe, 1), act.length + ' leads activos'], ['Leads por semana', nf(ritmo, 1), 'últimas 4 semanas'], ['Conversión lead → venta', nf(conv * 100, 1) + '%', convHist ? 'histórica' : 'referencia (aún sin historia)'],
         ['Para llegar a la meta', falta ? leadsNec + ' leads' : '¡Meta cubierta!', falta ? (semNec ? '≈ ' + nf(semNec, 0) + ' semanas al ritmo actual' : 'sin ritmo de leads aún') : ''], ['Inversión estimada', cpl && falta ? fCLP(leadsNec * cpl) : '—', cpl ? 'costo por lead ' + fCLP(cpl) : 'registra la inversión en Configuración › Campañas']]
         .map(x => '<div class="kpi"><b>' + x[1] + '</b><span>' + x[0] + '</span><small>' + x[2] + '</small></div>').join('') + '</div>' +
       '<div class="grid2"><div class="card"><h3>Ventas esperadas por mes</h3><div class="funnel">' + porMes.map(x => '<div class="frow"><span>' + nomMes(x.mk) + '</span><div class="ftrack"><i style="width:' + (x.tot / maxM * 100) + '%"></i></div><b>' + nf(x.tot, 1) + '</b><small>' + (x.fut ? nf(x.pipe, 1) + ' pipeline + ' + nf(x.fut, 1) + ' nuevos' : '') + '</small></div>').join('') + '</div>' +
       '<h3 style="margin-top:18px">Escenarios a 90 días</h3><ul class="mini">' + esc3.map(x => '<li><span>' + x[0] + '</span><small>' + nf(x[1], 1) + ' ventas · ' + fM(x[1] * valorL({}) * ufv) + '</small></li>').join('') + '</ul></div>' +
-      '<div class="card"><h3>Negocios que más pesan</h3><ul class="mini">' + (pond.slice(0, 12).map(x => '<li data-lead="' + x.l.id + '"><span>' + esc(x.l.nombre) + ' <span class="tag ' + x.l.temperatura + '">' + (TEMP[x.l.temperatura] || '') + '</span></span><small>' + esc(S.etapa_n[x.l.etapa]) + ' · ' + Math.round(x.p * 100) + '% · ' + fUF(x.v) + ' · cierre ≈ ' + fdate(x.f) + '</small></li>').join('') || '<li class="empty">Sin negocios activos todavía</li>') + '</ul></div></div>' +
+      '<div class="card"><h3>Negocios que más pesan</h3><ul class="mini">' + (pond.slice(0, 12).map(x => '<li data-lead="' + x.l.id + '"><span>' + esc(x.l.nombre) + ' <span class="tag ' + x.l.temperatura + '">' + (TEMP[x.l.temperatura] || '') + '</span></span><small>' + esc(S.etapa_n[x.l.etapa]) + ' · ' + Math.round(x.p * 100) + '% · ' + fM(x.v * ufv) + ' · cierre ≈ ' + fdate(x.f) + '</small></li>').join('') || '<li class="empty">Sin negocios activos todavía</li>') + '</ul></div></div>' +
       '<p class="hint">Probabilidad por etapa: nuevo 3%, contactado 7%, visita agendada 15%, visitó 30%, negociación 50%, reserva 85% (caliente ×1,3 · frío ×0,6). El valor es el del negocio, o el precio del sitio de interés, o el promedio de los disponibles. Con más ventas registradas la conversión pasa a ser la histórica del proyecto.</p>';
   }
   function embudoMarketing(L, ef) {
@@ -1347,8 +1444,8 @@
     if (tab === 'usuarios') h += '<div class="card"><h3>Usuarios <button class="btn sm" id="unew">+ Usuario</button></h3><div class="tablewrap"><table class="tbl"><thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>WhatsApp</th><th>Estado</th><th>Leads activos</th><th>Último ingreso</th></tr></thead><tbody>' +
       S.users.map(u => '<tr data-user="' + u.id + '"><td><span class="av sm">' + initials(u.nombre) + '</span> ' + esc(u.nombre) + '</td><td>' + esc(u.email) + '</td><td>' + esc(S.roles[u.rol].n) + '</td><td>' + esc(u.telefono || '—') + '</td><td>' + (u.activo ? 'Activo' : '<span class="red">Inactivo</span>') + '</td><td>' + S.leads.filter(l => l.responsable_id === u.id && activo(l)).length + '</td><td>' + fdate(u.ultimo) + '</td></tr>').join('') + '</tbody></table></div></div>' +
       '<div class="card" style="margin-top:16px"><h3>Qué puede hacer cada rol</h3><div class="tablewrap"><table class="tbl perm"><thead><tr><th>Rol</th><th>Ve</th><th>Puede</th></tr></thead><tbody>' + Object.keys(S.roles).map(k => '<tr><td><b>' + S.roles[k].n + '</b></td><td>' + (S.roles[k].p.indexOf('*') > -1 || S.roles[k].p.indexOf('ver_todo') > -1 ? 'Todos los leads' : 'Solo sus leads') + '</td><td>' + esc(S.roles[k].d) + '</td></tr>').join('') + '</tbody></table></div></div>';
-    if (tab === 'sitios') h += '<div class="card"><h3>Sitios, precios y disponibilidad</h3><p class="hint">Estos datos alimentan las cotizaciones y el inventario. Al aceptar una cotización el sitio pasa a Reservado, y al marcar el lead como Vendido, a Vendido.</p><div class="tablewrap"><table class="tbl edit" id="stbl"><thead><tr><th>Sitio</th><th>Sector</th><th>Superficie (m²)</th><th>Precio (UF)</th><th>Estado</th><th>Cliente</th></tr></thead><tbody>' +
-      S.config.sitios.map((s, i) => '<tr data-i="' + i + '"><td><input name="id" value="' + esc(s.id) + '"></td><td><input name="sector" value="' + esc(s.sector) + '"></td><td><input name="m2" type="number" step="0.01" value="' + s.m2 + '"></td><td><input name="uf" type="number" step="1" value="' + s.uf + '"></td><td><select name="estado">' + Object.keys(SE).map(k => '<option value="' + k + '"' + (k === s.estado ? ' selected' : '') + '>' + SE[k] + '</option>').join('') + '</select></td><td>' + (s.lead_id && byId(s.lead_id) ? '<a data-lead="' + s.lead_id + '">' + esc(byId(s.lead_id).nombre) + '</a>' : '—') + '</td></tr>').join('') + '</tbody></table></div><div class="row"><button class="btn sm" id="ssave">Guardar sitios</button></div></div>';
+    if (tab === 'sitios') h += '<div class="card"><h3>Sitios, precios y disponibilidad</h3><p class="hint">Estos datos alimentan las cotizaciones, el plano y la lista de precios en PDF de «Lotes y precios». Al aceptar una cotización el sitio pasa a Reservado, y al marcar el lead como Vendido, a Vendido.</p><div class="tablewrap"><table class="tbl edit" id="stbl"><thead><tr><th>Sitio</th><th>Sector</th><th>Superficie (m²)</th><th>Precio (pesos)</th><th>Estado</th><th>Cliente</th></tr></thead><tbody>' +
+      S.config.sitios.map((s, i) => '<tr data-i="' + i + '"><td><input name="id" value="' + esc(s.id) + '"></td><td><input name="sector" value="' + esc(s.sector) + '"></td><td><input name="m2" type="number" step="0.01" value="' + s.m2 + '"></td><td><input name="clp" type="text" inputmode="numeric" value="' + nf(clpS(s)) + '"></td><td><select name="estado">' + Object.keys(SE).map(k => '<option value="' + k + '"' + (k === s.estado ? ' selected' : '') + '>' + SE[k] + '</option>').join('') + '</select></td><td>' + (s.lead_id && byId(s.lead_id) ? '<a data-lead="' + s.lead_id + '">' + esc(byId(s.lead_id).nombre) + '</a>' : '—') + '</td></tr>').join('') + '</tbody></table></div><div class="row"><button class="btn sm" id="ssave">Guardar sitios</button></div></div>';
     if (tab === 'pago') { const P = S.config.pago; const fl = (k, l) => '<label>' + l + '<input type="number" step="any" name="' + k + '" value="' + P[k] + '"></label>'; h += '<div class="card narrow"><h3>Condiciones de pago por defecto</h3><p class="hint">Se copian a cada cotización nueva (el vendedor puede ajustarlas). Siguen siendo una propuesta hasta que la administración las confirme: desmarca «por confirmar» cuando estén validadas.</p><form id="pf" class="f2">' + fl('uf', 'Valor UF ($)') + '<label class="chkl"><input type="checkbox" name="ufAuto"' + (P.ufAuto !== false ? ' checked' : '') + '> UF del día automática (' + esc(fFecha(P.uf_fecha)) + ')</label>' + fl('validez', 'Validez (días)') + fl('reserva', 'Reserva (UF)') + fl('dcto', 'Dcto. contado (%)') + fl('pieHip', 'Pie hipotecario (%)') + fl('tasaHip', 'Tasa hipotecaria (%)') + fl('aniosHip', 'Plazo hipotecario (años)') + fl('pieDir', 'Pie crédito directo (%)') + fl('cuotasDir', 'Cuotas crédito directo') + fl('tasaDir', 'Tasa crédito directo (%)') + fl('dctoMaxVendedor', 'Dcto. máximo sin aprobación (%)') + '<label>Tope de descuento en el cotizador (%)<input type="number" step="any" name="dctoTope" value="' + (P.dctoTope || 10) + '"></label>' + '<label class="chkl"><input type="checkbox" name="borrador"' + (P.borrador ? ' checked' : '') + '> Condiciones por confirmar</label><button class="btn sm">Guardar</button></form></div>'; }
     if (tab === 'campanas') h += '<div class="card"><h3>Campañas <button class="btn sm" id="cnew">+ Campaña</button></h3><p class="hint">Registra cada campaña con su inversión para medir costo por lead, por visita y por venta. Usa en «utm_campaign» el mismo nombre que va en el link de la campaña (…?utm_campaign=<b>verano-2027</b>) o el nombre de la campaña en Meta.</p><div class="tablewrap"><table class="tbl"><thead><tr><th>Campaña</th><th>Canal</th><th>utm_campaign</th><th>Desde</th><th>Hasta</th><th>Inversión</th><th>Leads</th><th>Link para anuncios</th></tr></thead><tbody>' +
       (S.config.campanas.map((c, i) => '<tr data-camp="' + i + '"><td><b>' + esc(c.nombre) + '</b></td><td>' + esc(S.canales[c.canal] || c.canal) + '</td><td>' + esc(c.utm) + '</td><td>' + fdate(c.inicio) + '</td><td>' + fdate(c.fin) + '</td><td>' + fCLP(c.inversion) + '</td><td>' + S.leads.filter(l => campOf(l) && (campOf(l) === c.utm || campOf(l) === c.nombre)).length + '</td><td><code>' + esc((PRY().web ? 'https://' + PRY().web + '/' : location.origin + '/') + '?utm_source=' + (c.canal === 'meta' ? 'facebook' : c.canal) + '&utm_campaign=' + encodeURIComponent(c.utm || c.nombre)) + '</code></td></tr>').join('') || '<tr><td colspan="8" class="empty">Sin campañas registradas</td></tr>') + '</tbody></table></div></div>';
@@ -1383,7 +1480,7 @@
     const pwf = $('#pwf'); if (pwf) pwf.onsubmit = e => { e.preventDefault(); api('my_password', Object.fromEntries(new FormData(pwf))).then(r => { toast(r.ok ? 'Contraseña cambiada' : r.error); if (r.ok) pwf.reset(); }); };
     if ($('#unew')) $('#unew').onclick = () => userModal();
     $$('[data-user]', m).forEach(tr => tr.onclick = () => userModal(S.users.find(u => u.id === tr.dataset.user)));
-    if ($('#ssave')) $('#ssave').onclick = () => save('sitios', $$('#stbl tbody tr').map(tr => { const s = S.config.sitios[+tr.dataset.i]; const g = n => $('[name=' + n + ']', tr).value; return Object.assign({}, s, { id: g('id'), sector: g('sector'), m2: +g('m2'), uf: +g('uf'), estado: g('estado') }, g('estado') === 'disponible' ? { lead_id: '' } : {}); }), 'Sitios guardadas');
+    if ($('#ssave')) $('#ssave').onclick = () => save('sitios', $$('#stbl tbody tr').map(tr => { const s = S.config.sitios[+tr.dataset.i]; const g = n => $('[name=' + n + ']', tr).value; return Object.assign({}, s, { id: g('id'), sector: g('sector'), m2: +g('m2'), clp: +g('clp').replace(/\D/g, '') || 0, estado: g('estado') }, g('estado') === 'disponible' ? { lead_id: '' } : {}); }), 'Sitios guardadas');
     const pf = $('#pf'); if (pf) pf.onsubmit = e => { e.preventDefault(); const v = Object.fromEntries(new FormData(pf)); v.borrador = pf.elements.borrador.checked; v.ufAuto = pf.elements.ufAuto.checked; save('pago', v, 'Condiciones guardadas'); };
     if ($('#cnew')) $('#cnew').onclick = () => campModal(-1, save);
     $$('[data-camp]', m).forEach(tr => tr.onclick = () => campModal(+tr.dataset.camp, save));
@@ -1642,15 +1739,19 @@
           (l.telefono ? '<a target="_blank" rel="noopener" data-bro="wa" href="' + waLink(l, broWa(l)) + '">Por WhatsApp</a>' : '') +
           (l.email ? '<a data-bro="mail" href="mailto:' + esc(l.email) + '?subject=' + encodeURIComponent(fill('{{nombre}}, tu brochure de ' + (PRY().nombre || ''), l)) + '&body=' + encodeURIComponent(broMail(l)) + '">Por correo</a>' : '') +
           '<a href="#" data-bro="copy">Copiar link (para pegarlo donde quieras)</a><a target="_blank" rel="noopener" href="' + esc(broLink(l) + (broLink(l).indexOf('?') > -1 ? '&' : '?') + 'ver=1&crm=1') + '">Ver el PDF</a></div></div>' +
+        '<div class="dd"><button class="btn sm bro" type="button" title="Enviar plano, sitios y precios">🗺 Enviar lotes ▾</button><div class="ddm">' +
+          (l.telefono ? '<a target="_blank" rel="noopener" data-lot="" href="' + lotWa('', l) + '"><b>Lista de precios por WhatsApp</b></a>' + lotDisp().map(s => '<a target="_blank" rel="noopener" data-lot="' + esc(s.id) + '" href="' + lotWa(s.id, l) + '">Sitio ' + esc(s.id) + ' · ' + fM(clpS(s)) + '</a>').join('') : '') +
+          (l.email ? '<a data-lotm href="' + esc(lotMail('', l)) + '">Lista de precios por correo</a>' : '') +
+          '<a target="_blank" rel="noopener" href="' + lotUrl('', 1) + '">Ver el PDF</a></div></div>' +
         '<button class="btn sm line" id="bmail">✉ Correo personalizado</button><button class="btn sm ai" id="bai">✦ Consejo</button><button class="btn sm line" id="bact">Registrar actividad</button><button class="btn sm line" id="btask">+ Tarea</button>' + (can('cotizar') ? '<button class="btn sm dark" id="bcot">Cotizar</button>' : '') + (S.integraciones.whatsapp && l.telefono ? '<button class="btn sm line" id="wapi">Brochure por API</button>' : '') + '</div></div>' : '') +
       '<div class="ds"><h3>Tareas pendientes</h3>' + taskList(openT(l).map(x => [l, x]), false) + '</div>' +
-      (Q.length ? '<div class="ds"><h3>Cotizaciones</h3><ul class="mini">' + Q.map(q => '<li data-quote="' + q.id + '"><span><b>' + esc(q.num) + '</b> · sitio ' + esc(q.sitio_id) + ' · ' + fUF(q.precio_uf) + '</span><small><span class="qe ' + q.estado + '">' + QE[q.estado] + '</span>' + ((q.vistas || []).length ? ' · 👁 ' + q.vistas.length : '') + '</small></li>').join('') + '</ul></div>' : '') +
+      (Q.length ? '<div class="ds"><h3>Cotizaciones</h3><ul class="mini">' + Q.map(q => '<li data-quote="' + q.id + '"><span><b>' + esc(q.num) + '</b> · sitio ' + esc(q.sitio_id) + ' · ' + qP(q) + '</span><small><span class="qe ' + q.estado + '">' + QE[q.estado] + '</span>' + ((q.vistas || []).length ? ' · 👁 ' + q.vistas.length : '') + '</small></li>').join('') + '</ul></div>' : '') +
       '<div class="ds"><h3>Datos y visita</h3><form id="fu" class="f2">' + inp('nombre', 'Nombre', l.nombre) + inp('telefono', 'Teléfono', l.telefono, 'tel') + inp('email', 'Email', l.email, 'email') + inp('rut', 'RUT', l.rut) +
       selF('canal', 'Canal', S.canales, l.canal) + inp('campana', 'Campaña', campOf(l)) +
       (can('asignar') ? '<label>Responsable<select name="responsable_id"><option value="">Sin asignar</option>' + sellers().map(u => '<option value="' + u.id + '"' + (u.id === l.responsable_id ? ' selected' : '') + '>' + esc(u.nombre) + '</option>').join('') + '</select></label>' : '') +
       '<label>Sitio de interés<select name="sitio"' + (ed ? '' : ' disabled') + '><option value="">—</option>' + S.config.sitios.map(s => '<option value="' + s.id + '"' + (s.id === l.sitio ? ' selected' : '') + '>' + s.id + ' · ' + SE[s.estado] + '</option>').join('') + '</select></label>' +
       inp('visita_fecha', 'Fecha de visita', l.visita_fecha, 'date') + inp('visita_hora', 'Hora de visita', l.visita_hora, 'time') +
-      inp('valor', 'Valor del negocio (UF)', l.valor) + (l.etapa === 'perdido' ? '<label>Motivo de pérdida<select name="motivo_perdida"' + (ed ? '' : ' disabled') + '>' + S.config.motivos.map(x => '<option' + (x === l.motivo_perdida ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label>' : '') +
+      inp('valor_clp', 'Valor del negocio (pesos)', +l.valor ? nf(+l.valor_clp || l.valor * S.config.pago.uf) : '') + (l.etapa === 'perdido' ? '<label>Motivo de pérdida<select name="motivo_perdida"' + (ed ? '' : ' disabled') + '>' + S.config.motivos.map(x => '<option' + (x === l.motivo_perdida ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label>' : '') +
       selF('uso', 'Uso', S.labels.uso, l.uso) + selF('plazo', 'Plazo', S.labels.plazo, l.plazo) + selF('pago', 'Forma de pago', S.labels.pago, l.pago) + selF('presupuesto', 'Presupuesto', S.labels.presupuesto, l.presupuesto) +
       (ed ? '<div class="fend">' + (l.visita_fecha ? '<a class="btn sm line" target="_blank" rel="noopener" href="' + gcal(l) + '">Google Calendar</a>' : '') + '<button class="btn sm">Guardar</button></div>' : '') + '</form></div>' +
       (Object.keys(PRY().preguntas || {}).some(k => l[k]) || l.visita || l.respuestas || l.mensaje ? '<div class="ds"><h3>Lo que respondió</h3><div class="qual">' + Object.keys(PRY().preguntas || {}).filter(k => l[k]).map(k => '<div><span>' + esc(PRY().preguntas[k]) + '</span><br>' + lb(k, l[k]) + '</div>').join('') + (l.visita ? '<div><span>Quiere visitar</span><br>' + lb('visita', l.visita) + '</div>' : '') + Object.entries(l.respuestas || {}).map(e => '<div><span>' + esc(e[0].replace(/_/g, ' ')) + '</span><br>' + esc(e[1]) + '</div>').join('') + (l.mensaje ? '<div style="grid-column:1/-1"><span>Mensaje</span><br>' + esc(l.mensaje) + '</div>' : '') + '<div><span>Origen</span><br>' + esc(o.utm_source || 'directo') + (o.utm_medium ? ' / ' + esc(o.utm_medium) : '') + (o.utm_content ? ' · ' + esc(o.utm_content) : '') + '</div></div></div>' : '') +
@@ -1669,6 +1770,8 @@
       if (k === 'copy') { e.preventDefault(); const u = broLink(l); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Link del brochure copiado'), () => prompt('Copia el link del brochure:', u)); return; }
       setTimeout(() => update(l.id, { evento: k === 'wa' ? { tipo: 'whatsapp', txt: 'WhatsApp: brochure enviado', plantilla: '' } : { tipo: 'email', txt: 'Correo: brochure enviado' } }, k === 'wa' ? (l.etapa === 'nuevo' ? 'Brochure enviado · pasó a Contactado' : 'Brochure enviado por WhatsApp') : 'Brochure enviado por correo'), 300);
     }));
+    $$('[data-lot]').forEach(a => a.addEventListener('click', () => { $$('.dd').forEach(x => x.classList.remove('on')); lotReg(a.dataset.lot, l, 'whatsapp'); }));
+    $$('[data-lotm]').forEach(a => a.addEventListener('click', () => { $$('.dd').forEach(x => x.classList.remove('on')); lotReg('', l, 'email'); }));
     $$('[data-em]').forEach(a => a.addEventListener('click', () => { const p = em.find(x => x.id === a.dataset.em); setTimeout(() => update(l.id, { evento: { tipo: 'email', txt: 'Correo: ' + (p ? p.nombre : '') } }, 'Correo registrado'), 300); }));
     const call = $('#call'); if (call) call.addEventListener('click', () => setTimeout(() => actModal(l, 'llamada'), 400));
     if ($('#bact')) $('#bact').onclick = () => actModal(l);
@@ -1679,7 +1782,7 @@
     if ($('#btask')) $('#btask').onclick = () => taskModal(l);
     if ($('#bcot')) $('#bcot').onclick = () => quoteModal(null, l);
     if ($('#ldel')) $('#ldel').onclick = () => { if (confirm('¿Eliminar a ' + l.nombre + ' y sus cotizaciones? No se puede deshacer.')) api('lead_delete', { id: l.id }).then(r => { if (r.ok) { S.leads = S.leads.filter(x => x.id !== l.id); closeLead(); toast('Lead eliminado'); } }); };
-    $('#fu').onsubmit = e => { e.preventDefault(); const p = Object.fromEntries(new FormData(e.target).entries()); update(l.id, { patch: p }, p.visita_fecha && !l.visita_fecha && ['nuevo', 'contactado'].indexOf(l.etapa) > -1 ? 'Visita agendada' : 'Guardado'); };
+    $('#fu').onsubmit = e => { e.preventDefault(); const p = Object.fromEntries(new FormData(e.target).entries()); if (p.valor_clp === e.target.elements.valor_clp.defaultValue) delete p.valor_clp; update(l.id, { patch: p }, p.visita_fecha && !l.visita_fecha && ['nuevo', 'contactado'].indexOf(l.etapa) > -1 ? 'Visita agendada' : 'Guardado'); };
     $('#fn').onsubmit = e => { e.preventDefault(); const n = e.target.nota.value.trim(); if (n) update(l.id, { nota: n }, 'Nota agregada'); };
     const wb = $('#wapi'); if (wb) wb.onclick = () => { wb.disabled = true; api('wa_send', { id: l.id }).then(r => { if (r.ok) { merge(r); toast('Brochure enviado por WhatsApp'); } else toast(r.error || 'No se pudo enviar'); wb.disabled = false; }); };
   }

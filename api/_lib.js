@@ -156,6 +156,17 @@ export async function ufHoy() {
 export function aplicarUf(db, u) {
   const P = db.config.pago; if (!u || P.ufAuto === false) return false;
   if (P.uf === u.valor && P.uf_fecha === u.fecha) return false;
-  P.uf = u.valor; P.uf_fecha = u.fecha; P.uf_fuente = u.fuente; return true;
+  P.uf = u.valor; P.uf_fecha = u.fecha; P.uf_fuente = u.fuente; anclarPesos(db); return true;
 }
+// Los precios oficiales están en pesos (clp). El motor calcula en UF, así que la UF de cada sitio y de cada negocio
+// se deriva de su precio en pesos con 6 decimales: al volver a pesos da el valor exacto, aunque cambie la UF.
+export const aUf = (clp, uf) => (uf ? Math.round(clp / uf * 1e6) / 1e6 : 0);
+export const pesos = v => '$' + Math.round(v || 0).toLocaleString('es-CL');
+export function anclarPesos(db) {
+  const uf = db.config.pago.uf; if (!uf) return;
+  (db.config.sitios || []).forEach(s => { if (+s.clp) s.uf = aUf(+s.clp, uf); });
+  (db.leads || []).forEach(l => { if (+l.valor_clp) l.valor = String(aUf(+l.valor_clp, uf)); });
+}
+// Lista de precios y fichas de lotes en PDF (api/lotes.js): link firmado para enviar a clientes.
+export const lotesKey = () => crypto.createHmac('sha256', process.env.CRM_SECRET || process.env.CRM_PASSWORD || 'crm').update('lotes').digest('hex').slice(0, 12);
 export const qp = (req, k) => (req.query && req.query[k]) ?? new URL(req.url, 'http://x').searchParams.get(k);

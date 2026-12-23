@@ -4,7 +4,7 @@
 import { put, get, head, list } from '@vercel/blob';
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
-import { ETAPAS, ETAPA_N, CANALES, newId, rid, score, clean, normTel, normMail, today } from './_lib.js';
+import { ETAPAS, ETAPA_N, CANALES, newId, rid, score, clean, normTel, normMail, today, anclarPesos } from './_lib.js';
 import { PROYECTO, SITIOS, PAGO, PLANTILLAS, PB_PLANTILLAS, CAL, MOTIVOS, EMAIL_V1, NUTRI_V3, BRO_V6 } from './_proyecto.js';
 import { ensure as ensureMkt } from './_marketing.js';
 import { vars, render, conLinkBrochure } from './_auto.js';
@@ -231,6 +231,12 @@ function upgrade(d) {
       } catch (e) { console.error('BRO_V7', e.message); }
     }));
     c.playbook_v = 7;
+  }
+  if (c.playbook_v < 8) {
+    // Pedido del dueño (23-dic): precios en pesos. Cada sitio toma su precio oficial; el estado y el cliente no se tocan.
+    c.sitios.forEach(s => { const o = SITIOS.find(x => x.id === s.id); if (!+s.clp) s.clp = o ? o.clp : Math.round((+s.uf || 0) * c.pago.uf); });
+    anclarPesos(d);
+    c.playbook_v = 8;
   }
   c.campanas = c.campanas || [];
   c.asignacion = c.asignacion || { roles: ['vendedor'], ultimo: '' };
