@@ -29,6 +29,8 @@ export function vars(db, l, extra = {}) {
     brochure: brochureUrl(l), mapa: MAPS, link_cotizacion: q ? `${BASE()}/cotizacion?n=${q.id}&k=${q.token}` : '',
   };
 }
+// Nombre con que el vendedor se presenta en WhatsApp (PROYECTO.nombreWa). Los demás vendedores usan el suyo.
+export const varsWa = v => ({ ...v, vendedor: String(v.vendedor).trim().split(/\s+/)[0].toLowerCase() === PROYECTO.nombreWa.de.toLowerCase() ? PROYECTO.nombreWa.a : v.vendedor });
 export const render = (txt, v) => String(txt || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => v[k] ?? '');
 
 function matches(rule, l) {
@@ -98,7 +100,7 @@ export function fire(db, l, trigger, ctx = {}) {
 function exec(db, l, r, p, ctx = {}) {
   const fx = [], now = new Date().toISOString();
   const quote = ctx.ref ? db.quotes.find(q => q.id === ctx.ref) : null;
-  const v = vars(db, l, { quote, llamada: ctx.llamada });
+  const v0 = vars(db, l, { quote, llamada: ctx.llamada }), v = p.accion === 'whatsapp' ? varsWa(v0) : v0;
   const tag = { auto: true, regla: r.nombre };
   const plant = db.config.plantillas.find(x => x.id === p.plantilla);
   if (!cumple(db, l, p, ctx)) return fx;
