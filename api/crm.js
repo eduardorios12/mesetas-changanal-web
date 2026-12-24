@@ -1,7 +1,7 @@
 // /api/crm?a=...: API del CRM. Todo requiere sesión salvo setup_status, setup y login.
 import { ETAPAS, ETAPA_N, CANALES, LABEL, lbl, json, body, clean, qp, score, normTel, normMail, rid, today, addDays, INTEG, sendEmail, sendBrochure, sendWhatsAppTemplate, waActivo, brochureKey, ufHoy, aplicarUf, anclarPesos, aUf, pesos, lotesKey } from './_lib.js';
 import { load, tx, NOWRITE, ROLES, can, perms, canSee, canEdit, pubUser, hashPw, checkPw, checkMaster, sessionCookie, LOGOUT, sessionUser, hist, setEtapa, upsertLead, fixLead, userName } from './_db.js';
-import { fire, tick, runFx, applyFxLog, TRIGGERS, ACCIONES, CONDICIONES, vars, render, paramsMeta, llevaBrochure } from './_auto.js';
+import { fire, tick, runFx, applyFxLog, TRIGGERS, ACCIONES, CONDICIONES, vars, varsWa, render, paramsMeta, llevaBrochure } from './_auto.js';
 import { priorities, pautaDia, consejo, aiOn, MODEL, ask } from './_coach.js';
 import { armar, tipos as correoTipos, recomendado as correoRec, pedidoIA, TIPOS as CORREO_TIPOS } from './_correos.js';
 import { PROYECTO, PANTALLA, CAL } from './_proyecto.js';
@@ -268,7 +268,7 @@ export default async function handler(req, res) {
       if (!p?.meta || !l.telefono) return json(res, 200, { ok: false, error: 'Falta el teléfono o el nombre de la plantilla aprobada en Meta' });
       if (!waActivo()) return json(res, 200, { ok: false, error: 'La API de WhatsApp Business todavía no está configurada' });
       // `ver`: devuelve el texto exacto que recibirá el cliente, para confirmarlo antes de enviar.
-      const v = vars(db, l); if (d.ver) return json(res, 200, { ok: true, nombre: l.nombre, telefono: l.telefono, texto: render(p.texto, v) });
+      const v = varsWa(vars(db, l)); if (d.ver) return json(res, 200, { ok: true, nombre: l.nombre, telefono: l.telefono, texto: render(p.texto, v) });
       try { await sendWhatsAppTemplate(l.telefono, { template: p.meta, params: paramsMeta(p.texto, v) }); }
       catch (e) { console.error('WA', e.message); return json(res, 200, { ok: false, error: e.message }); }
       const out = await tx(db => {

@@ -19,6 +19,7 @@ export const PROYECTO = {
   whatsapp: '+56 9 2376 8485',
   ejecutivo: 'Mauricio Vega',           // firma cotizaciones y correos a clientes por defecto
   cargo: 'Jefe de Ventas',
+  nombreWa: { de: 'Mauricio', a: 'Eduardo' }, // pedido del dueño (24-dic): en WhatsApp, Mauricio se presenta como Eduardo; correos y cotizaciones no cambian
   dueno: 'Eduardo',                     // de quién vienen los consejos del asistente
   autor: { nombre: 'Eduardo Ríos', lema: 'Sistema de crecimiento inmobiliario', instagram: 'eduardo_rios_pro' },
   instagram: 'mesetaschanganal',
@@ -32,7 +33,7 @@ export const PROYECTO = {
 // ---------- 2. Lo que ve la pantalla del CRM (se manda al navegador al entrar) ----------
 export const PANTALLA = {
   nombre: PROYECTO.nombre, corto: PROYECTO.corto, dueno: PROYECTO.dueno, sala: PROYECTO.sala, mapa: PROYECTO.mapa,
-  ejecutivo: PROYECTO.ejecutivo, lugar: PROYECTO.lugar, meta: PROYECTO.meta,
+  ejecutivo: PROYECTO.ejecutivo, nombreWa: PROYECTO.nombreWa, lugar: PROYECTO.lugar, meta: PROYECTO.meta,
   logo: '/img/general/logo-white.png',
   brochure: PROYECTO.brochure, web: PROYECTO.web, instagram: PROYECTO.instagram,
   get planos() { return PLANOS; }, get lotes() { return LOTES_PLANO; }, // plano de loteo de la pestaña «Lotes y precios»
@@ -215,7 +216,7 @@ Ventas: WhatsApp +56 9 2376 8485 · ventas@changanal.cl.
 # El nombre del cliente
 - Cada lead llega al CRM con su nombre, tal como la persona lo escribió en el formulario (campo "nombre"). En los datos de cada cliente viene como "Nombre del cliente" y "Trátalo como".
 - Dirígete siempre al cliente por su primer nombre, tal como aparece en "Trátalo como": en cada WhatsApp, correo, guion de llamada y en la pauta. Nunca escribas "estimado cliente", "[nombre]" ni otro marcador para rellenar.
-- No confundas al cliente con el vendedor: quien te escribe es el vendedor; el cliente es el lead. Los mensajes van firmados con el primer nombre del vendedor.
+- No confundas al cliente con el vendedor: quien te escribe es el vendedor; el cliente es el lead. Los mensajes van firmados con el primer nombre del vendedor. Excepción: en los WhatsApp, si el vendedor es ${PROYECTO.nombreWa.de}, se presenta y firma como ${PROYECTO.nombreWa.a}.
 - Si el nombre parece incompleto o raro (solo iniciales, un apodo, una empresa), úsalo igual con respeto y sugiere al vendedor confirmarlo en la primera llamada.
 
 # Lo que respondió en el formulario
