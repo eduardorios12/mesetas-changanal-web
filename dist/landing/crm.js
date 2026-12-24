@@ -832,7 +832,7 @@
     };
     const state = (estado, via) => api('quote_state', { id: q.id, estado, via }).then(r => { if (!r.ok) return toast(r.error || 'No se pudo'); merge(r); toast('Cotización: ' + QE[r.quote.estado]); quoteModal(r.quote, r.lead); });
     $$('[data-qs]', d).forEach(b => b.onclick = () => { if (b.dataset.qs === 'anulada' && !confirm('¿Anular la cotización ' + q.num + '?')) return; state(b.dataset.qs); });
-    const wa = $('#qwa', d); if (wa) { const p = S.config.plantillas.find(x => x.id === 'wa_cotizacion'); wa.href = waLink(lead, fill(p ? p.texto : '{{link_cotizacion}}', lead, q)); wa.addEventListener('click', () => setTimeout(() => state('enviada', 'WhatsApp'), 300)); }
+    const wa = $('#qwa', d); if (wa) { const p = S.config.plantillas.find(x => x.id === 'wa_cotizacion'); wa.href = waLink(lead, fillWa(p ? p.texto : '{{link_cotizacion}}', lead, q)); wa.addEventListener('click', () => setTimeout(() => state('enviada', 'WhatsApp'), 300)); }
     const ml = $('#qmail', d); if (ml) ml.onclick = () => state('enviada', 'email');
     const cp = $('#qcopy', d); if (cp) cp.onclick = () => quoteModal(null, lead, q);
   }
@@ -1684,10 +1684,13 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#dlg').open) closeLead(); });
   function closeLead() { $('#drawer').classList.remove('on'); $('#shade').classList.remove('on'); if (/^#[0-9]{8}-/.test(location.hash)) history.replaceState(null, '', '#/' + view); render(); }
   function waLink(l, txt) { return 'https://wa.me/' + String(l.telefono || '').replace(/\D/g, '') + (txt ? '?text=' + encodeURIComponent(txt) : ''); }
-  function fill(txt, l, q) {
+  // En WhatsApp, Mauricio se presenta como Eduardo (PROYECTO.nombreWa); en correos cada uno usa su nombre.
+  const nomWa = n => { const N = PRY().nombreWa; return N && String(n || '').trim().split(/\s+/)[0].toLowerCase() === N.de.toLowerCase() ? N.a : n; };
+  const fillWa = (txt, l, q) => fill(txt, l, q, true);
+  function fill(txt, l, q, wa) {
     const v = S.users.find(u => u.id === l.responsable_id) || S.me;
     q = q || S.quotes.filter(x => x.lead_id === l.id && x.estado !== 'anulada').slice(-1)[0];
-    const V = { nombre: (l.nombre || '').split(' ')[0], nombre_completo: l.nombre, vendedor: v.nombre, vendedor_tel: v.telefono || S.config.empresa.wa, sitio: q ? q.sitio_id : l.sitio || '', fecha_visita: l.visita_fecha ? new Date(l.visita_fecha + 'T12:00').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }) : '[día]', hora_visita: l.visita_hora || '[hora]', brochure: S.brk && S.brk[l.id] ? location.origin + '/api/brochure?id=' + l.id + '&k=' + S.brk[l.id] : location.origin + (PRY().brochure || '/api/brochure'), mapa: (PRY().mapa || MAPS_DEF), link_cotizacion: q ? qLink(q) : '' };
+    const V = { nombre: (l.nombre || '').split(' ')[0], nombre_completo: l.nombre, vendedor: wa ? nomWa(v.nombre) : v.nombre, vendedor_tel: v.telefono || S.config.empresa.wa, sitio: q ? q.sitio_id : l.sitio || '', fecha_visita: l.visita_fecha ? new Date(l.visita_fecha + 'T12:00').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }) : '[día]', hora_visita: l.visita_hora || '[hora]', brochure: S.brk && S.brk[l.id] ? location.origin + '/api/brochure?id=' + l.id + '&k=' + S.brk[l.id] : location.origin + (PRY().brochure || '/api/brochure'), mapa: (PRY().mapa || MAPS_DEF), link_cotizacion: q ? qLink(q) : '' };
     return String(txt || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => V[k] == null ? '' : V[k]);
   }
   // Brochure fácil de enviar (pedido del dueño): todo WhatsApp que nombra el brochure lleva su link.
@@ -1733,7 +1736,7 @@
       '<div class="meta">' + (l.telefono ? '<a href="tel:' + esc(l.telefono) + '">' + esc(l.telefono) + '</a>' : '') + (l.email ? ' · <a href="mailto:' + esc(l.email) + '">' + esc(l.email) + '</a>' : '') + '<br>' + (TEMP[l.temperatura] || '') + ' · ' + (l.puntaje || 0) + ' pts · ' + esc(S.canales[l.canal] || l.canal) + (l.reingresos ? ' · volvió ' + l.reingresos + ' vez/veces' : '') + ' · ingresó ' + fdate(l.creado) + '<br>Responsable: <b>' + esc(uName(l.responsable_id) || 'sin asignar') + '</b>' + (l.primer_contacto ? ' · 1er contacto en ' + hrs((new Date(l.primer_contacto) - new Date(l.creado)) / 36e5) : '') + '</div>' +
       '<div class="stagebar">' + S.etapas.map((e, i) => '<button data-st="' + e + '" class="' + (i < idx && l.etapa !== 'perdido' ? 'done' : '') + (e === l.etapa ? ' cur' : '') + '" title="' + S.etapa_n[e] + '"' + (ed ? '' : ' disabled') + '>' + S.etapa_n[e] + '</button>').join('') + '</div></div>' +
       (ed ? '<div class="ds"><div class="acts">' +
-        (l.telefono ? '<div class="dd"><button class="btn sm wa" type="button">WhatsApp ▾</button><div class="ddm"><a target="_blank" rel="noopener" data-bro="wa" href="' + waLink(l, broWa(l)) + '"><b>📖 Enviar brochure</b></a>' + wa.map(p => '<a target="_blank" rel="noopener" data-wa="' + p.id + '" href="' + waLink(l, conBro(fill(p.texto, l), l)) + '">' + esc(p.nombre) + '</a>').join('') + '<a target="_blank" rel="noopener" data-wa="" href="' + waLink(l) + '">Chat sin plantilla</a></div></div><a class="btn sm line" href="tel:' + esc(l.telefono) + '" id="call">Llamar</a>' : '') +
+        (l.telefono ? '<div class="dd"><button class="btn sm wa" type="button">WhatsApp ▾</button><div class="ddm"><a target="_blank" rel="noopener" data-bro="wa" href="' + waLink(l, broWa(l)) + '"><b>📖 Enviar brochure</b></a>' + wa.map(p => '<a target="_blank" rel="noopener" data-wa="' + p.id + '" href="' + waLink(l, conBro(fillWa(p.texto, l), l)) + '">' + esc(p.nombre) + '</a>').join('') + '<a target="_blank" rel="noopener" data-wa="" href="' + waLink(l) + '">Chat sin plantilla</a></div></div><a class="btn sm line" href="tel:' + esc(l.telefono) + '" id="call">Llamar</a>' : '') +
         (l.email ? '<div class="dd"><button class="btn sm line" type="button">Correo ▾</button><div class="ddm">' + em.map(p => '<a data-em="' + p.id + '" href="mailto:' + esc(l.email) + '?subject=' + encodeURIComponent(fill(p.asunto, l)) + '&body=' + encodeURIComponent(mailBody(p, l)) + '">' + esc(p.nombre) + '</a>').join('') + '</div></div>' : '') +
         '<div class="dd"><button class="btn sm bro" type="button" title="Enviar su brochure personal">📖 Enviar brochure ▾</button><div class="ddm">' +
           (l.telefono ? '<a target="_blank" rel="noopener" data-bro="wa" href="' + waLink(l, broWa(l)) + '">Por WhatsApp</a>' : '') +

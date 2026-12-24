@@ -216,7 +216,7 @@ function render(){
   render();
   const b=document.getElementById('barra');b.hidden=false;
   document.getElementById('btxt').textContent='Cotización '+c.num+' · Sitio '+c.sitio_id;
-  document.getElementById('bwa').href='https://wa.me/'+String(c.ejecutivo.wa||'').replace(/\D/g,'')+'?text='+encodeURIComponent('Hola '+c.ejecutivo.nombre+', te escribo por la cotización '+c.num+' del sitio '+c.sitio_id+'.');
+  document.getElementById('bwa').href='https://wa.me/'+String(c.ejecutivo.wa||'').replace(/\D/g,'')+'?text='+encodeURIComponent('Hola '+String(c.ejecutivo.nombre||'').replace(/^Mauricio\b.*/i,'Eduardo')+', te escribo por la cotización '+c.num+' del sitio '+c.sitio_id+'.');
  }).catch(()=>{document.getElementById('vista').innerHTML='<p class="msg">No se pudo cargar la cotización. Intenta de nuevo.</p>';});
 })();
 </script></body></html>

@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { ETAPAS, ETAPA_N, CANALES, newId, rid, score, clean, normTel, normMail, today, anclarPesos } from './_lib.js';
 import { PROYECTO, SITIOS, PAGO, PLANTILLAS, PB_PLANTILLAS, CAL, MOTIVOS, EMAIL_V1, NUTRI_V3, BRO_V6 } from './_proyecto.js';
 import { ensure as ensureMkt } from './_marketing.js';
-import { vars, render, conLinkBrochure } from './_auto.js';
+import { vars, varsWa, render, conLinkBrochure } from './_auto.js';
 
 const PATH = 'crm/db.json';
 const LOCAL = process.env.CRM_LOCAL_DB;
@@ -200,7 +200,7 @@ function upgrade(d) {
         if (t.tipo !== 'whatsapp' || !IDS.includes(t.plant)) return;
         if (t.plant === 'wa_bienvenida') t.plant = 'pb_hola';
         const pl = plant(t.plant); if (!pl) return;
-        try { t.mensaje = render(t.bro || !pl.sinBrochure ? pl.texto : pl.sinBrochure, vars(d, l)); t.txt = `WhatsApp: ${pl.nombre}`; if (!/\{\{\s*brochure/.test(pl.texto)) delete t.bro; } catch (e) { console.error('NUTRI_V5', e.message); }
+        try { t.mensaje = render(t.bro || !pl.sinBrochure ? pl.texto : pl.sinBrochure, varsWa(vars(d, l))); t.txt = `WhatsApp: ${pl.nombre}`; if (!/\{\{\s*brochure/.test(pl.texto)) delete t.bro; } catch (e) { console.error('NUTRI_V5', e.message); }
       });
       // La tarea de nutrición va primero en la lista.
       l.tareas.sort((a, b) => (a.hecha === b.hecha ? 0 : a.hecha ? 1 : -1) || (a.plant === 'pb_hola' ? -1 : b.plant === 'pb_hola' ? 1 : 0));
@@ -225,7 +225,7 @@ function upgrade(d) {
       if (t.hecha || t.tipo !== 'whatsapp') return;
       const pl = c.plantillas.find(y => y.id === t.plant);
       try {
-        const v = vars(d, l);
+        const v = varsWa(vars(d, l));
         if (pl && /\{\{\s*brochure/.test(pl.texto)) { t.mensaje = render(pl.texto, v); t.bro = true; }
         if (t.mensaje) t.mensaje = conLinkBrochure(t.mensaje, v.brochure);
       } catch (e) { console.error('BRO_V7', e.message); }
@@ -237,6 +237,16 @@ function upgrade(d) {
     c.sitios.forEach(s => { const o = SITIOS.find(x => x.id === s.id); if (!+s.clp) s.clp = o ? o.clp : Math.round((+s.uf || 0) * c.pago.uf); });
     anclarPesos(d);
     c.playbook_v = 8;
+  }
+  if (c.playbook_v < 9) {
+    // Pedido del dueño (24-dic): en WhatsApp, Mauricio se presenta como Eduardo. Plantillas editadas a mano y mensajes ya listos en tareas pendientes.
+    const { de, a } = PROYECTO.nombreWa;
+    const enPlantilla = new RegExp(`${de}(\\s+(Héctor|Hector|Vega|Barría|Barria))*`, 'gi');
+    c.plantillas.forEach(p => { if (p.canal === 'whatsapp') ['texto', 'sinBrochure'].forEach(k => { if (p[k]) p[k] = p[k].replace(enPlantilla, a); }); });
+    // En los mensajes ya armados solo cambia la presentación: el cliente también puede llamarse Mauricio.
+    const alPresentarse = new RegExp(`\\b(soy|saluda|habla)\\s+${de}\\b[^,.\\n]*?(?=\\s+de\\b|[,.\\n]|$)`, 'gi');
+    (d.leads || []).forEach(l => (l.tareas || []).forEach(t => { if (!t.hecha && t.tipo === 'whatsapp' && t.mensaje) t.mensaje = t.mensaje.replace(alPresentarse, `$1 ${a}`); }));
+    c.playbook_v = 9;
   }
   c.campanas = c.campanas || [];
   c.asignacion = c.asignacion || { roles: ['vendedor'], ultimo: '' };
