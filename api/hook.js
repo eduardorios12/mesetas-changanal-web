@@ -3,6 +3,7 @@
 //   cot   · cotización pública para el cliente (?id=&k=)
 //   meta  · webhook de formularios de Meta Lead Ads (Facebook / Instagram)
 //   wa    · webhook de WhatsApp Business (mensajes entrantes)
+//   zernio · mensajes entrantes de WhatsApp cuando el número está conectado con Zernio (firma con ZERNIO_WEBHOOK_SECRET)
 //   mkt   · métricas de marketing desde otra máquina (Adspirer, Make, Zapier, Apps Script) con x-api-key = INGEST_KEY
 import crypto from 'node:crypto';
 import { json, rawBody, qp, clean, normTel, today, chatLead, ufHoy, aplicarUf } from './_lib.js';
@@ -24,6 +25,29 @@ const verify = (req, res) => {
   if (tok && qp(req, 'hub.mode') === 'subscribe' && qp(req, 'hub.verify_token') === tok) { res.statusCode = 200; return res.end(String(qp(req, 'hub.challenge') || '')); }
   return json(res, 403, { ok: false });
 };
+
+// Mensajes entrantes de WhatsApp (Meta directo o Zernio): crean o actualizan el lead y dejan la tarea de responder.
+// `id` evita repetir un mensaje cuando el proveedor reintenta la entrega.
+async function recibirWa(msgs) {
+  if (!msgs.length) return;
+  let fx = [], nuevos = [];
+  await tx(db => {
+    fx = []; nuevos = [];
+    const vistos = db.meta.wa_vistos = db.meta.wa_vistos || [];
+    for (const m of msgs) {
+      if (m.id) { if (vistos.includes(m.id)) continue; vistos.push(m.id); if (vistos.length > 300) vistos.shift(); }
+      const { lead, nuevo } = upsertLead(db, { nombre: m.nombre || 'WhatsApp ' + m.tel, telefono: m.tel }, { canal: 'whatsapp', txt: 'Escribió por WhatsApp' });
+      fixLead(lead); hist(lead, 'whatsapp_in', `Cliente: ${clean(m.txt, 400)}`);
+      lead.wa_ultimo_in = new Date().toISOString();
+      if (nuevo) { fx.push(...fire(db, lead, 'lead_nuevo')); nuevos.push(lead); }
+      else if (lead.responsable_id) lead.tareas.push({ id: crypto.randomBytes(4).toString('hex'), tipo: 'whatsapp', txt: 'Responder WhatsApp del cliente', mensaje: '', fecha: today(), asignado: lead.responsable_id, creado: new Date().toISOString(), auto: true });
+    }
+    nuevos = nuevos.map(l => structuredClone(l));
+    return true;
+  });
+  for (const l of nuevos) await pushLead(l);
+  const logs = await runFx(fx); if (logs.length) await tx(db => { applyFxLog(db, logs); return true; });
+}
 
 export default async function handler(req, res) {
   const a = qp(req, 'a');
@@ -113,25 +137,19 @@ export default async function handler(req, res) {
       const body = JSON.parse(raw || '{}'); const msgs = [];
       (body.entry || []).forEach(e => (e.changes || []).forEach(c => {
         const v = c.value || {}; const names = Object.fromEntries((v.contacts || []).map(x => [x.wa_id, x.profile?.name]));
-        (v.messages || []).forEach(m => msgs.push({ tel: normTel(m.from), nombre: names[m.from] || '', txt: m.text?.body || m.button?.text || m.interactive?.button_reply?.title || `[${m.type}]` }));
+        (v.messages || []).forEach(m => msgs.push({ id: m.id, tel: normTel(m.from), nombre: names[m.from] || '', txt: m.text?.body || m.button?.text || m.interactive?.button_reply?.title || `[${m.type}]` }));
       }));
-      if (msgs.length) {
-        let fx = [], nuevos = [];
-        await tx(db => {
-          fx = []; nuevos = [];
-          for (const m of msgs) {
-            const { lead, nuevo } = upsertLead(db, { nombre: m.nombre || 'WhatsApp ' + m.tel, telefono: m.tel }, { canal: 'whatsapp', txt: 'Escribió por WhatsApp' });
-            fixLead(lead); hist(lead, 'whatsapp_in', `Cliente: ${clean(m.txt, 400)}`);
-            lead.wa_ultimo_in = new Date().toISOString();
-            if (nuevo) { fx.push(...fire(db, lead, 'lead_nuevo')); nuevos.push(lead); }
-            else if (lead.responsable_id) lead.tareas.push({ id: crypto.randomBytes(4).toString('hex'), tipo: 'whatsapp', txt: 'Responder WhatsApp del cliente', mensaje: '', fecha: today(), asignado: lead.responsable_id, creado: new Date().toISOString(), auto: true });
-          }
-          nuevos = nuevos.map(l => structuredClone(l));
-          return true;
-        });
-        for (const l of nuevos) await pushLead(l);
-        const logs = await runFx(fx); if (logs.length) await tx(db => { applyFxLog(db, logs); return true; });
-      }
+      await recibirWa(msgs);
+      return json(res, 200, { ok: true });
+    }
+
+    if (a === 'zernio') {
+      const sec = process.env.ZERNIO_WEBHOOK_SECRET, raw = await rawBody(req), sig = String(req.headers['x-zernio-signature'] || '');
+      const want = sec ? crypto.createHmac('sha256', sec).update(raw).digest('hex') : '';
+      if (!want || sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return json(res, 401, { ok: false });
+      const b = JSON.parse(raw || '{}'), m = b.message || {}, tel = normTel(m.sender?.phoneNumber);
+      if (b.event === 'message.received' && !b.test && m.platform === 'whatsapp' && m.direction === 'incoming' && b.account?.accountId === process.env.ZERNIO_WA_ACCOUNT_ID && tel)
+        await recibirWa([{ id: b.id, tel, nombre: m.sender.name || '', txt: m.text || `[${m.attachments?.[0]?.type || 'mensaje'}]` }]);
       return json(res, 200, { ok: true });
     }
     return json(res, 400, { ok: false });

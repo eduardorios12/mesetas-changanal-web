@@ -1423,12 +1423,12 @@
     const P = JSON.parse(JSON.stringify(S.config.plantillas)), p = i > -1 ? P[i] : { canal: 'whatsapp', nombre: '', texto: '' };
     const d = modal('<h2>' + (i > -1 ? 'Editar plantilla' : 'Nueva plantilla') + '</h2><form id="tf"><div class="f2"><label>Nombre<input name="nombre" value="' + esc(p.nombre) + '" required></label><label>Canal<select name="canal"><option value="whatsapp"' + (p.canal !== 'email' ? ' selected' : '') + '>WhatsApp</option><option value="email"' + (p.canal === 'email' ? ' selected' : '') + '>Correo</option></select></label></div>' +
       '<label class="em">Asunto<input name="asunto" value="' + esc(p.asunto || '') + '"></label><label>Mensaje<textarea name="texto" rows="8">' + esc(p.texto) + '</textarea></label>' +
-      '<label class="wm">Nombre de la plantilla aprobada en Meta (opcional)<input name="meta" value="' + esc(p.meta || '') + '" placeholder="ej: seguimiento_proyecto"></label><p class="hint wm">Con la API de WhatsApp Business, los mensajes automáticos fuera de una conversación abierta solo pueden ir con una plantilla aprobada por Meta. Si este campo está vacío, el CRM crea una tarea con el texto listo para que el vendedor lo envíe desde su WhatsApp.</p>' +
+      '<label class="wm">Nombre de la plantilla aprobada en Meta (opcional)<input name="meta" value="' + esc(p.meta || '') + '" placeholder="ej: seguimiento_proyecto"></label><label class="wm chkl"><input type="checkbox" name="meta_auto"' + (p.meta_auto ? ' checked' : '') + '> Enviar sola en las automatizaciones</label><p class="hint wm">Con la API de WhatsApp Business, los mensajes automáticos fuera de una conversación abierta solo pueden ir con una plantilla aprobada por Meta. Las variables {{1}}, {{2}}… de Meta son las del mensaje, en el mismo orden. Sin «Enviar sola», el CRM crea una tarea con el texto listo para que el vendedor lo envíe desde su WhatsApp.</p>' +
       '<div class="row">' + (i > -1 ? '<button type="button" class="lnk red" id="tdel">Eliminar</button><span class="grow"></span>' : '') + '<button class="btn">Guardar</button></div></form>', true);
     const f = $('#tf', d), sync = () => { const em = f.elements.canal.value === 'email'; $$('.em', d).forEach(x => x.hidden = !em); $$('.wm', d).forEach(x => x.hidden = em); };
     f.elements.canal.onchange = sync; sync();
     if ($('#tdel', d)) $('#tdel', d).onclick = () => { if (confirm('¿Eliminar la plantilla?')) { P.splice(i, 1); save('plantillas', P, 'Plantilla eliminada'); } };
-    f.onsubmit = e => { e.preventDefault(); const np = { id: p.id, nombre: f.elements.nombre.value, canal: f.elements.canal.value, asunto: f.elements.asunto.value, texto: f.elements.texto.value, meta: f.elements.meta.value }; if (i > -1) P[i] = np; else P.push(np); save('plantillas', P, 'Plantilla guardada'); };
+    f.onsubmit = e => { e.preventDefault(); const np = { id: p.id, nombre: f.elements.nombre.value, canal: f.elements.canal.value, asunto: f.elements.asunto.value, texto: f.elements.texto.value, meta: f.elements.meta.value.trim(), meta_auto: f.elements.meta_auto.checked }; if (i > -1) P[i] = np; else P.push(np); save('plantillas', P, 'Plantilla guardada'); };
   }
 
   // ---------- configuración ----------
@@ -1736,7 +1736,7 @@
       '<div class="meta">' + (l.telefono ? '<a href="tel:' + esc(l.telefono) + '">' + esc(l.telefono) + '</a>' : '') + (l.email ? ' · <a href="mailto:' + esc(l.email) + '">' + esc(l.email) + '</a>' : '') + '<br>' + (TEMP[l.temperatura] || '') + ' · ' + (l.puntaje || 0) + ' pts · ' + esc(S.canales[l.canal] || l.canal) + (l.reingresos ? ' · volvió ' + l.reingresos + ' vez/veces' : '') + ' · ingresó ' + fdate(l.creado) + '<br>Responsable: <b>' + esc(uName(l.responsable_id) || 'sin asignar') + '</b>' + (l.primer_contacto ? ' · 1er contacto en ' + hrs((new Date(l.primer_contacto) - new Date(l.creado)) / 36e5) : '') + '</div>' +
       '<div class="stagebar">' + S.etapas.map((e, i) => '<button data-st="' + e + '" class="' + (i < idx && l.etapa !== 'perdido' ? 'done' : '') + (e === l.etapa ? ' cur' : '') + '" title="' + S.etapa_n[e] + '"' + (ed ? '' : ' disabled') + '>' + S.etapa_n[e] + '</button>').join('') + '</div></div>' +
       (ed ? '<div class="ds"><div class="acts">' +
-        (l.telefono ? '<div class="dd"><button class="btn sm wa" type="button">WhatsApp ▾</button><div class="ddm"><a target="_blank" rel="noopener" data-bro="wa" href="' + waLink(l, broWa(l)) + '"><b>📖 Enviar brochure</b></a>' + wa.map(p => '<a target="_blank" rel="noopener" data-wa="' + p.id + '" href="' + waLink(l, conBro(fillWa(p.texto, l), l)) + '">' + esc(p.nombre) + '</a>').join('') + '<a target="_blank" rel="noopener" data-wa="" href="' + waLink(l) + '">Chat sin plantilla</a></div></div><a class="btn sm line" href="tel:' + esc(l.telefono) + '" id="call">Llamar</a>' : '') +
+        (l.telefono ? '<div class="dd"><button class="btn sm wa" type="button">WhatsApp ▾</button><div class="ddm"><a target="_blank" rel="noopener" data-bro="wa" href="' + waLink(l, broWa(l)) + '"><b>📖 Enviar brochure</b></a>' + wa.map(p => '<a target="_blank" rel="noopener" data-wa="' + p.id + '" href="' + waLink(l, conBro(fillWa(p.texto, l), l)) + '">' + esc(p.nombre) + '</a>').join('') + (S.integraciones.whatsapp ? wa.filter(p => p.meta).map(p => '<a href="#" data-wapi="' + p.id + '">⚡ Enviar ahora: ' + esc(p.nombre) + '</a>').join('') : '') + '<a target="_blank" rel="noopener" data-wa="" href="' + waLink(l) + '">Chat sin plantilla</a></div></div><a class="btn sm line" href="tel:' + esc(l.telefono) + '" id="call">Llamar</a>' : '') +
         (l.email ? '<div class="dd"><button class="btn sm line" type="button">Correo ▾</button><div class="ddm">' + em.map(p => '<a data-em="' + p.id + '" href="mailto:' + esc(l.email) + '?subject=' + encodeURIComponent(fill(p.asunto, l)) + '&body=' + encodeURIComponent(mailBody(p, l)) + '">' + esc(p.nombre) + '</a>').join('') + '</div></div>' : '') +
         '<div class="dd"><button class="btn sm bro" type="button" title="Enviar su brochure personal">📖 Enviar brochure ▾</button><div class="ddm">' +
           (l.telefono ? '<a target="_blank" rel="noopener" data-bro="wa" href="' + waLink(l, broWa(l)) + '">Por WhatsApp</a>' : '') +
@@ -1746,7 +1746,7 @@
           (l.telefono ? '<a target="_blank" rel="noopener" data-lot="" href="' + lotWa('', l) + '"><b>Lista de precios por WhatsApp</b></a>' + lotDisp().map(s => '<a target="_blank" rel="noopener" data-lot="' + esc(s.id) + '" href="' + lotWa(s.id, l) + '">Sitio ' + esc(s.id) + ' · ' + fM(clpS(s)) + '</a>').join('') : '') +
           (l.email ? '<a data-lotm href="' + esc(lotMail('', l)) + '">Lista de precios por correo</a>' : '') +
           '<a target="_blank" rel="noopener" href="' + lotUrl('', 1) + '">Ver el PDF</a></div></div>' +
-        '<button class="btn sm line" id="bmail">✉ Correo personalizado</button><button class="btn sm ai" id="bai">✦ Consejo</button><button class="btn sm line" id="bact">Registrar actividad</button><button class="btn sm line" id="btask">+ Tarea</button>' + (can('cotizar') ? '<button class="btn sm dark" id="bcot">Cotizar</button>' : '') + (S.integraciones.whatsapp && l.telefono ? '<button class="btn sm line" id="wapi">Brochure por API</button>' : '') + '</div></div>' : '') +
+        '<button class="btn sm line" id="bmail">✉ Correo personalizado</button><button class="btn sm ai" id="bai">✦ Consejo</button><button class="btn sm line" id="bact">Registrar actividad</button><button class="btn sm line" id="btask">+ Tarea</button>' + (can('cotizar') ? '<button class="btn sm dark" id="bcot">Cotizar</button>' : '') + (S.integraciones.whatsapp_pdf && l.telefono ? '<button class="btn sm line" id="wapi">Brochure por API</button>' : '') + '</div></div>' : '') +
       '<div class="ds"><h3>Tareas pendientes</h3>' + taskList(openT(l).map(x => [l, x]), false) + '</div>' +
       (Q.length ? '<div class="ds"><h3>Cotizaciones</h3><ul class="mini">' + Q.map(q => '<li data-quote="' + q.id + '"><span><b>' + esc(q.num) + '</b> · sitio ' + esc(q.sitio_id) + ' · ' + qP(q) + '</span><small><span class="qe ' + q.estado + '">' + QE[q.estado] + '</span>' + ((q.vistas || []).length ? ' · 👁 ' + q.vistas.length : '') + '</small></li>').join('') + '</ul></div>' : '') +
       '<div class="ds"><h3>Datos y visita</h3><form id="fu" class="f2">' + inp('nombre', 'Nombre', l.nombre) + inp('telefono', 'Teléfono', l.telefono, 'tel') + inp('email', 'Email', l.email, 'email') + inp('rut', 'RUT', l.rut) +
@@ -1767,6 +1767,18 @@
     $$('[data-st]').forEach(b => b.onclick = () => setStage(l, b.dataset.st));
     $$('.dd > button').forEach(b => b.onclick = e => { e.stopPropagation(); const open = b.parentNode.classList.contains('on'); $$('.dd').forEach(x => x.classList.remove('on')); if (!open) b.parentNode.classList.add('on'); });
     $$('[data-wa]').forEach(a => a.addEventListener('click', () => { $$('.dd').forEach(x => x.classList.remove('on')); const p = wa.find(x => x.id === a.dataset.wa); setTimeout(() => update(l.id, { evento: { tipo: 'whatsapp', txt: 'WhatsApp: ' + (p ? p.nombre : 'chat'), plantilla: p ? p.id : '' } }, l.etapa === 'nuevo' ? 'Pasó a Contactado' : 'WhatsApp registrado'), 300); }));
+    // Envío directo por la API, sin abrir WhatsApp. Siempre muestra el texto y pide confirmar.
+    $$('[data-wapi]').forEach(a => a.addEventListener('click', e => {
+      e.preventDefault(); $$('.dd').forEach(x => x.classList.remove('on'));
+      const p = wa.find(x => x.id === a.dataset.wapi); if (!p || a.dataset.ok) return;
+      const no = r => { delete a.dataset.ok; toast(r.error || 'No se pudo enviar', 6000); };
+      a.dataset.ok = '1';
+      api('wa_plantilla', { id: l.id, plantilla: p.id, ver: 1 }).then(v => {
+        if (!v.ok) return no(v);
+        if (!confirm('¿Enviar ahora a ' + v.nombre + ' (' + v.telefono + ')?\n\n' + v.texto)) { delete a.dataset.ok; return; }
+        return api('wa_plantilla', { id: l.id, plantilla: p.id }).then(r => { if (!r.ok) return no(r); merge(r); toast('WhatsApp enviado a ' + l.nombre); openLead(l.id); });
+      }).catch(() => no({}));
+    }));
     $$('[data-bro]').forEach(a => a.addEventListener('click', e => {
       $$('.dd').forEach(x => x.classList.remove('on'));
       const k = a.dataset.bro;

@@ -45,11 +45,15 @@ export function resumen(l) {
 const withTimeout = (p, ms = 8000) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
 const post = (url, body, headers = {}) => withTimeout(fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }));
 
+// WhatsApp por API, dos caminos: Zernio (mismo número en la app del celular y en la API) o Meta directo.
+const waZernio = () => !!(process.env.ZERNIO_API_KEY && process.env.ZERNIO_WA_ACCOUNT_ID);
+export const waActivo = () => waZernio() || !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
+
 export const INTEG = () => {
   const e = process.env;
   return {
     almacenamiento: !!(e.BLOB_READ_WRITE_TOKEN || e.CRM_LOCAL_DB), sheets: !!e.GOOGLE_SHEETS_WEBHOOK_URL, chat: !!e.GOOGLE_CHAT_WEBHOOK_URL,
-    email: !!e.RESEND_API_KEY, whatsapp: !!(e.WHATSAPP_TOKEN && e.WHATSAPP_PHONE_NUMBER_ID), meta_leads: !!e.META_PAGE_TOKEN, ingest: !!e.INGEST_KEY,
+    email: !!e.RESEND_API_KEY, whatsapp: waActivo(), whatsapp_pdf: waActivo() && !waZernio(), meta_leads: !!e.META_PAGE_TOKEN, ingest: !!e.INGEST_KEY,
   };
 };
 
@@ -85,6 +89,18 @@ export async function sendEmail({ to, subject, text, html, replyTo }) {
 }
 // WhatsApp Business (Meta Cloud API): plantilla aprobada. `doc` agrega un PDF en el encabezado.
 export async function sendWhatsAppTemplate(tel, { template, lang, params = [], doc }) {
+  // Con Zernio el PDF no viaja como encabezado: el brochure va como link dentro del texto de la plantilla.
+  if (waZernio()) {
+    if (doc) return 'off';
+    const r = await post('https://zernio.com/api/v1/whatsapp/bulk', {
+      accountId: process.env.ZERNIO_WA_ACCOUNT_ID,
+      recipients: [{ phone: '+' + String(tel).replace(/\D/g, ''), variables: Object.fromEntries(params.map((t, i) => [String(i + 1), String(t || '-')])) }],
+      template: { name: template, language: lang || process.env.WHATSAPP_TEMPLATE_LANG || 'es' },
+    }, { Authorization: 'Bearer ' + process.env.ZERNIO_API_KEY });
+    const j = await r.json().catch(() => ({})), x = j.results?.[0];
+    if (!r.ok || !x?.success) throw new Error('WhatsApp (Zernio): ' + String(x?.error || j.error || r.status).slice(0, 300));
+    return 'ok';
+  }
   const token = process.env.WHATSAPP_TOKEN, phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID; if (!token || !phoneId) return 'off';
   const components = [];
   if (doc) components.push({ type: 'header', parameters: [{ type: 'document', document: { link: doc.link, filename: doc.filename } }] });

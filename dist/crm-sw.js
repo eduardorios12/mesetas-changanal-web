@@ -1,7 +1,7 @@
 // Service worker del CRM (web app). Siempre va primero a la red: los datos del CRM nunca se guardan en caché.
 // Solo guarda la pantalla del CRM para abrirla sin señal y mostrar el aviso de "sin conexión".
 // También recibe los avisos push de clientes nuevos (api/_push.js) y al tocarlos abre la ficha del cliente.
-const C = 'chg-crm-v21', BASE = ['/crm', '/landing/crm.css?v=26', '/landing/crm.js?v=26', '/img/app/icon-192.png?v=2', '/img/general/logo-white.png'];
+const C = 'chg-crm-v41', BASE = ['/crm', '/landing/crm.css?v=40', '/landing/crm.js?v=41', '/img/app/icon-192.png?v=2', '/img/general/logo-white.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(BASE)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('chg-crm-') && k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

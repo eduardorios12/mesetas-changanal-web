@@ -24,6 +24,7 @@ Cada lead es un archivo `leads/<id>.json`. Se ven y se trabajan en `/crm`, y se 
 | `GOOGLE_CHAT_WEBHOOK_URL` | Avisar cada lead en un espacio de Google Chat | Falta (ver abajo) |
 | `RESEND_API_KEY`, `NOTIFY_EMAIL`, `EMAIL_FROM` | Correo a ventas por cada lead (opcional) | Falta |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE`, `WHATSAPP_TEMPLATE_LANG` | Envío automático del brochure al WhatsApp del cliente | Falta |
+| `ZERNIO_API_KEY`, `ZERNIO_WA_ACCOUNT_ID`, `ZERNIO_WEBHOOK_SECRET` | Enviar y recibir WhatsApp con el mismo número de ventas | Falta |
 | `PUBLIC_URL` | Dominio público (cuando se conecte changanal.cl) | Opcional |
 
 Después de agregar o cambiar una variable hay que volver a desplegar (Deployments > ⋯ > Redeploy).
@@ -44,17 +45,21 @@ Cada lead llega con su temperatura (🔥 caliente, 🌤️ tibio, ❄️ frío),
 ## WhatsApp automático al cliente
 Hoy funciona así: en `/gracias` el cliente toca "Recibir el brochure en mi WhatsApp" y se abre el chat con Changanal con un mensaje ya escrito (su nombre, uso, forma de pago y una referencia). Desde el CRM, ventas responde con plantillas en un clic.
 
-Para que el brochure le llegue **solo**, sin que el cliente toque nada, se necesita la **API de WhatsApp Business (Meta Cloud API)**:
-1. Cuenta de Meta Business verificada y una app en developers.facebook.com con el producto WhatsApp.
-2. Un número dedicado para la API (no puede estar usándose en la app normal de WhatsApp ni en WhatsApp Business del celular).
-3. Un token permanente (usuario del sistema) y el **Phone number ID**.
-4. Una plantilla aprobada por Meta, categoría *Marketing* o *Utility*, llamada `brochure_changanal`, idioma `es`, con:
-   - Encabezado: **Documento**.
-   - Cuerpo, por ejemplo: `Hola {{1}}, gracias por tu interés en Mesetas Changanal. Te enviamos el brochure con los últimos 5 sitios frente a Playa Grande. ¿Qué día te acomoda visitarnos?`
-5. En Vercel: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, y si cambias el nombre o idioma de la plantilla, `WHATSAPP_TEMPLATE` y `WHATSAPP_TEMPLATE_LANG`.
+Hay dos caminos para que los mensajes salgan **solos**. Los dos usan plantillas aprobadas por Meta y Meta cobra cada mensaje de plantilla entregado.
 
-Con eso, `/api/lead` envía la plantilla con el PDF apenas llega el lead, la página de gracias lo confirma, y en el CRM aparece el botón "Enviar brochure (API)". Meta cobra por conversación iniciada (marketing en Chile, unos pocos centavos de dólar).
-Alternativas con el mismo código adaptado: Twilio, 360dialog o Wati (todas usan la misma plantilla aprobada de Meta).
+### Camino elegido: Zernio, mismo número en el celular y en la API (coexistencia)
+El número de ventas sigue en la app **WhatsApp Business** y además queda conectado a la API. Meta solo permite esto a través de un proveedor; aquí, Zernio.
+1. App WhatsApp Business (no la normal) 2.24.17 o superior, con el número activo. Hay que abrirla al menos cada 14 días.
+2. En la cuenta de Zernio **de Changanal**: WhatsApp > «I chat from the WhatsApp Business app», autorizar en Meta y escanear el QR con el celular. Zernio pide un medio de pago, y la cuenta de WhatsApp en Meta Business otro.
+3. En Vercel: `ZERNIO_API_KEY`, `ZERNIO_WA_ACCOUNT_ID` (id de la cuenta de WhatsApp en Zernio) y `ZERNIO_WEBHOOK_SECRET` (una clave inventada). Volver a desplegar.
+4. Webhook en Zernio: `https://agenda-changanal.vercel.app/api/hook?a=zernio`, evento `message.received`, con esa misma clave.
+5. Crear las plantillas de `docs/plantillas-whatsapp.md` y esperar la aprobación.
+6. CRM › Automatización › plantilla: escribir el nombre aprobado. En la ficha aparece «⚡ Enviar ahora». Solo si se marca «Enviar sola en las automatizaciones» sale sin que nadie la toque.
+
+Al conectar se desvinculan los computadores del WhatsApp (se vuelven a vincular), las listas de difusión quedan de solo lectura y no funciona WhatsApp para Windows. **Cada persona que escriba al número entra al CRM como lead**, también los contactos personales.
+
+### Alternativa: Meta directo (Cloud API)
+Cuenta de Meta Business, app con el producto WhatsApp y un número dedicado que no esté en la app del celular. En Vercel: `WHATSAPP_TOKEN` y `WHATSAPP_PHONE_NUMBER_ID`. Con este camino `/api/lead` envía además la plantilla `brochure_changanal` con el PDF como encabezado apenas llega el lead (`WHATSAPP_TEMPLATE` y `WHATSAPP_TEMPLATE_LANG` cambian nombre e idioma). Si están las llaves de Zernio, se usa Zernio.
 
 ## Medición de campañas
 En `dist/landing/landing.js`, al inicio, pega los IDs de `GA4` y `META_PIXEL`. Eventos que ya se disparan: `form_inicio`, `form_paso`, `generate_lead` (y `Lead` en Meta), `gracias_vista`, `brochure_descarga`, `whatsapp_*`, `video_play`, `cta_*`.

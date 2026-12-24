@@ -1,7 +1,7 @@
 // Motor de automatizaciones: reglas (disparador + filtro + pasos con espera en días).
 // Los pasos sin espera se ejecutan al instante; los demás quedan en la cola del lead y los procesa tick()
 // (cron diario de Vercel y cada vez que alguien abre el CRM, como máximo cada 20 min).
-import { rid, today, addDays, BASE, brochureUrl, CANALES, sendEmail, sendWhatsAppTemplate, toChat } from './_lib.js';
+import { rid, today, addDays, BASE, brochureUrl, CANALES, sendEmail, sendWhatsAppTemplate, toChat, waActivo } from './_lib.js';
 import { hist, lastTouch, setEtapa, userName, ROLES } from './_db.js';
 import { reprogramar } from './_coach.js';
 import { PROYECTO } from './_proyecto.js';
@@ -29,6 +29,8 @@ export function vars(db, l, extra = {}) {
     brochure: brochureUrl(l), mapa: MAPS, link_cotizacion: q ? `${BASE()}/cotizacion?n=${q.id}&k=${q.token}` : '',
   };
 }
+// Datos de una plantilla de Meta: {{1}}, {{2}}… son las variables del texto del CRM, en el orden en que aparecen.
+export const paramsMeta = (txt, v) => [...String(txt || '').matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map(m => String(v[m[1]] ?? '').replace(/\s+/g, ' ').trim());
 // Nombre con que el vendedor se presenta en WhatsApp (PROYECTO.nombreWa). Los demás vendedores usan el suyo.
 export const varsWa = v => ({ ...v, vendedor: String(v.vendedor).trim().split(/\s+/)[0].toLowerCase() === PROYECTO.nombreWa.de.toLowerCase() ? PROYECTO.nombreWa.a : v.vendedor });
 export const render = (txt, v) => String(txt || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => v[k] ?? '');
@@ -129,8 +131,8 @@ function exec(db, l, r, p, ctx = {}) {
       if (!plant || !l.telefono || !texto || yaEnviado(l, k, plant)) break;
       marcar(l, k, plant);
       const msg = conLinkBrochure(render(texto, v), v.brochure);
-      // La plantilla de Meta lleva su propio texto: solo se usa si el mensaje va completo.
-      if (plant.meta && process.env.WHATSAPP_TOKEN && texto === plant.texto) fx.push({ kind: 'wa', lead: l.id, tel: l.telefono, template: plant.meta, params: [v.nombre], label: plant.nombre, plant: plant.id, bro });
+      // Sale solo si la plantilla está aprobada en Meta y alguien activó «Enviar sola»; si no, queda como tarea.
+      if (plant.meta && plant.meta_auto && waActivo()) fx.push({ kind: 'wa', lead: l.id, tel: l.telefono, template: plant.meta, params: paramsMeta(texto, v), label: plant.nombre, plant: plant.id, bro, mensaje: msg });
       else l.tareas.push({ id: rid(4), tipo: 'whatsapp', txt: `WhatsApp: ${plant.nombre}`, mensaje: msg, fecha: today(), asignado: l.responsable_id || '', creado: now, plant: plant.id, ...(bro ? { bro: true } : {}), ...tag });
       break;
     }
@@ -239,10 +241,16 @@ export async function runFx(fx) {
       if (f.kind === 'wa') r = await sendWhatsAppTemplate(f.tel, { template: f.template, params: f.params });
       if (f.kind === 'chat') r = await toChat(f.text);
       if (!f.silent && r === 'ok') out.push({ lead: f.lead, plant: f.plant, bro: f.bro, tipo: f.kind === 'wa' ? 'whatsapp' : f.kind, txt: f.kind === 'email' ? `Correo enviado: ${f.label || f.subject}` : f.kind === 'wa' ? `WhatsApp enviado (API): ${f.label}` : 'Aviso al equipo' });
-    } catch (e) { out.push({ lead: f.lead, tipo: 'error', txt: `No se pudo enviar (${f.kind}): ${e.message.slice(0, 160)}` }); }
+    } catch (e) { out.push({ lead: f.lead, tipo: 'error', txt: `No se pudo enviar (${f.kind}): ${e.message.slice(0, 160)}`, ...(f.kind === 'wa' && f.mensaje ? { pendiente: { txt: `WhatsApp: ${f.label}`, mensaje: f.mensaje, plant: f.plant, bro: f.bro } } : {}) }); }
   }
   return out;
 }
 export function applyFxLog(db, logs) {
-  for (const x of logs) { const l = db.leads.find(y => y.id === x.lead); if (l) l.historial.push({ t: new Date().toISOString(), tipo: x.tipo, txt: x.txt, auto: true, ...(x.plant ? { plant: x.plant } : {}), ...(x.bro ? { bro: true } : {}) }); }
+  for (const x of logs) {
+    const l = db.leads.find(y => y.id === x.lead); if (!l) continue;
+    const t = new Date().toISOString();
+    l.historial.push({ t, tipo: x.tipo, txt: x.txt, auto: true, ...(x.plant ? { plant: x.plant } : {}), ...(x.bro ? { bro: true } : {}) });
+    // WhatsApp que no salió por la API: queda como tarea para enviarlo a mano y no perder el mensaje.
+    if (x.pendiente) l.tareas.push({ id: rid(4), tipo: 'whatsapp', txt: x.pendiente.txt, mensaje: x.pendiente.mensaje, fecha: today(), asignado: l.responsable_id || '', creado: t, plant: x.pendiente.plant, ...(x.pendiente.bro ? { bro: true } : {}), auto: true });
+  }
 }
