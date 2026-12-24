@@ -130,6 +130,10 @@ let S={},LOTE=null;
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fUF=(v,d)=>"UF "+Number(v).toLocaleString("es-CL",{minimumFractionDigits:d??(Number.isInteger(+v)?0:2),maximumFractionDigits:d??2});
 const fCLP=v=>"$"+Math.round(v).toLocaleString("es-CL");
+// Cotizaciones nuevas: todo en pesos. Las emitidas antes en UF se siguen viendo en UF, tal como las recibió el cliente.
+const EN_PESOS=()=>!!(LOTE&&+LOTE.clp);
+const val=(v,d)=>EN_PESOS()?fCLP(v*(+S.q_uf||0)):fUF(v,d);
+const sub=t=>EN_PESOS()?"":t;
 const fM2=v=>Number(v).toLocaleString("es-CL",{minimumFractionDigits:2,maximumFractionDigits:2})+" m²";
 const fPct=v=>Number(v).toLocaleString("es-CL",{maximumFractionDigits:2})+"%";
 const fFecha=s=>{if(!s)return"";const[y,m,d]=s.split("-");return `${d}-${m}-${y}`};
@@ -162,31 +166,31 @@ function render(){
  <div class="plano"><div class="lienzo"><img src="${PLANOS[l.plano]}" alt="Plano del sitio ${l.id}"><div class="marca-lote" style="left:${l.x}%;top:${l.y}%" data-t="Sitio ${l.id}"></div></div><div class="norte">Plano referencial · Master Plan Mesetas Changanal</div></div>
  <div class="datos">
   <div class="dato"><span>Superficie</span><strong>${fM2(l.m2)}</strong><small>${(l.m2/10000).toLocaleString("es-CL",{maximumFractionDigits:2})} ha aprox.</small></div>
-  <div class="dato"><span>Precio lista</span><strong>${fUF(l.uf)}</strong><small>${c.clp(l.uf)} ref.</small></div>
-  <div class="dato"><span>Reserva</span><strong>${fUF(c.res)}</strong><small>${c.clp(c.res)} ref.${S.q_borrador?PC:""}</small></div>
-  <div class="dato"><span>Pago contado</span><strong>${fUF(c.contado,2)}</strong><small>${fPct(S.p_dcto)} dcto.${S.q_borrador?PC:""}</small></div>
+  <div class="dato"><span>Precio lista</span><strong>${val(l.uf)}</strong><small>${sub(`${c.clp(l.uf)} ref.`)}</small></div>
+  <div class="dato"><span>Reserva</span><strong>${val(c.res)}</strong><small>${sub(`${c.clp(c.res)} ref.`)}${S.q_borrador?PC:""}</small></div>
+  <div class="dato"><span>Pago contado</span><strong>${val(c.contado,2)}</strong><small>${fPct(S.p_dcto)} dcto.${S.q_borrador?PC:""}</small></div>
  </div>
  <div><h3>Condiciones de pago${S.q_borrador?PC:""}</h3>
  <table class="alt"><thead><tr><th></th><th class="col">Contado</th><th class="col">Crédito hipotecario</th><th class="col">Crédito directo</th></tr></thead><tbody>
-  <tr class="dest"><td>Precio</td><td class="uf">${fUF(c.contado,2)}<span class="clp">${c.clp(c.contado)} · ${fPct(S.p_dcto)} dcto.</span></td><td class="uf">${fUF(c.precio)}<span class="clp">${c.clp(c.precio)}</span></td><td class="uf">${fUF(c.precio)}<span class="clp">${c.clp(c.precio)}</span></td></tr>
-  <tr><td>Reserva (se descuenta)</td><td class="uf">${fUF(c.res)}</td><td class="uf">${fUF(c.res)}</td><td class="uf">${fUF(c.res)}</td></tr>
-  <tr><td>Pie (incluye reserva)</td><td class="uf">—</td><td class="uf">${fUF(c.pieH,2)} · ${fPct(S.p_pieHip)}<span class="clp">${c.clp(c.pieH)}</span></td><td class="uf">${fUF(c.pieD,2)} · ${fPct(S.p_pieDir)}<span class="clp">${c.clp(c.pieD)}</span></td></tr>
-  <tr><td>Saldo</td><td class="uf">${fUF(c.contado-c.res,2)}<span class="clp">a la escritura</span></td><td class="uf">${fUF(c.credH,2)}<span class="clp">banco · ${S.p_aniosHip} años</span></td><td class="uf">${fUF(c.saldoD,2)}<span class="clp">${c.nD} cuotas mensuales</span></td></tr>
-  <tr class="dest"><td>Cuota mensual estimada</td><td class="uf">—</td><td class="uf">${fUF(c.divH,2)}<span class="clp">${c.clp(c.divH)} · tasa ${fPct(S.p_tasaHip)}</span></td><td class="uf">${fUF(c.cuoD,2)}<span class="clp">${c.clp(c.cuoD)} · ${+S.p_tasaDir?"tasa "+fPct(S.p_tasaDir):"sin interés"}</span></td></tr>
+  <tr class="dest"><td>Precio</td><td class="uf">${val(c.contado,2)}<span class="clp">${sub(c.clp(c.contado)+" · ")}${fPct(S.p_dcto)} dcto.</span></td><td class="uf">${val(c.precio)}${sub(`<span class="clp">${c.clp(c.precio)}</span>`)}</td><td class="uf">${val(c.precio)}${sub(`<span class="clp">${c.clp(c.precio)}</span>`)}</td></tr>
+  <tr><td>Reserva (se descuenta)</td><td class="uf">${val(c.res)}</td><td class="uf">${val(c.res)}</td><td class="uf">${val(c.res)}</td></tr>
+  <tr><td>Pie (incluye reserva)</td><td class="uf">—</td><td class="uf">${val(c.pieH,2)} · ${fPct(S.p_pieHip)}${sub(`<span class="clp">${c.clp(c.pieH)}</span>`)}</td><td class="uf">${val(c.pieD,2)} · ${fPct(S.p_pieDir)}${sub(`<span class="clp">${c.clp(c.pieD)}</span>`)}</td></tr>
+  <tr><td>Saldo</td><td class="uf">${val(c.contado-c.res,2)}<span class="clp">a la escritura</span></td><td class="uf">${val(c.credH,2)}<span class="clp">banco · ${S.p_aniosHip} años</span></td><td class="uf">${val(c.saldoD,2)}<span class="clp">${c.nD} cuotas mensuales</span></td></tr>
+  <tr class="dest"><td>Cuota mensual estimada</td><td class="uf">—</td><td class="uf">${val(c.divH,2)}<span class="clp">${sub(c.clp(c.divH)+" · ")}tasa ${fPct(S.p_tasaHip)}</span></td><td class="uf">${val(c.cuoD,2)}<span class="clp">${sub(c.clp(c.cuoD)+" · ")}${+S.p_tasaDir?"tasa "+fPct(S.p_tasaDir):"sin interés"}</span></td></tr>
  </tbody></table>
- <p style="margin:2mm 0 0;font-size:7.4pt;color:var(--gris)">Valor UF referencial ${S.q_uf?fCLP(S.q_uf):"—"} al ${fFecha(S.q_fecha)}. El dividendo hipotecario es una estimación sin seguros ni gastos; el banco fija la tasa, el plazo y el monto final.</p></div>
+ <p style="margin:2mm 0 0;font-size:7.4pt;color:var(--gris)">${EN_PESOS()?"Valores en pesos chilenos.":`Valor UF referencial ${S.q_uf?fCLP(S.q_uf):"—"} al ${fFecha(S.q_fecha)}.`} El dividendo hipotecario es una estimación sin seguros ni gastos; el banco fija la tasa, el plazo y el monto final.</p></div>
  </div>${pie(p++,total)}</section>`;
 
  // Última: condiciones + firma + contacto
  h+=`<section class="hoja">${cab(true)}<div class="cuerpo">
  <div><h2>Condiciones generales</h2></div>
  <ol class="notas">
-  <li>Precios expresados en Unidades de Fomento (UF). Los pagos se realizan al valor de la UF del día efectivo de pago; los montos en pesos de esta cotización son referenciales.</li>
-  <li>La reserva de ${fUF(S.p_reserva)} asegura el sitio por ${esc(S.q_validez)} días corridos, plazo en que debe firmarse la promesa de compraventa. La reserva se descuenta del pie o del precio.${S.q_borrador?PC:""}</li>
+  <li>${EN_PESOS()?"Precios expresados en pesos chilenos, válidos durante la vigencia de esta cotización.":"Precios expresados en Unidades de Fomento (UF). Los pagos se realizan al valor de la UF del día efectivo de pago; los montos en pesos de esta cotización son referenciales."}</li>
+  <li>La reserva de ${val(S.p_reserva)} asegura el sitio por ${esc(S.q_validez)} días corridos, plazo en que debe firmarse la promesa de compraventa. La reserva se descuenta del pie o del precio.${S.q_borrador?PC:""}</li>
   <li>El pie se paga a la firma de la promesa de compraventa e incluye la reserva.</li>
   <li>Pago contado: descuento de ${fPct(S.p_dcto)} sobre el precio lista, pagando el saldo a la firma de la escritura.${S.q_borrador?PC:""}</li>
   <li>Crédito hipotecario: sujeto a evaluación y aprobación de la institución financiera elegida por el comprador. Cada parcela cuenta con rol propio. Si el banco no aprueba el crédito, las partes acordarán la devolución o el cambio de forma de pago según lo que establezca la promesa.</li>
-  <li>Crédito directo: saldo pagadero en hasta ${esc(S.p_cuotasDir)} cuotas mensuales iguales en UF${+S.p_tasaDir?`, con una tasa de ${fPct(S.p_tasaDir)} anual`:", sin interés"}, documentadas y garantizadas según se acuerde en la escritura.${S.q_borrador?PC:""}</li>
+  <li>Crédito directo: saldo pagadero en hasta ${esc(S.p_cuotasDir)} cuotas mensuales iguales${EN_PESOS()?"":" en UF"}${+S.p_tasaDir?`, con una tasa de ${fPct(S.p_tasaDir)} anual`:", sin interés"}, documentadas y garantizadas según se acuerde en la escritura.${EN_PESOS()?" El reajuste de las cuotas, si corresponde, se define en la promesa.":""}${S.q_borrador?PC:""}</li>
   <li>Los gastos notariales, de inscripción en el Conservador de Bienes Raíces y los impuestos asociados son de cargo del comprador.</li>
   <li>La compra incluye la incorporación a la comunidad y su reglamento interno, con administración y gastos comunes según dicho reglamento.</li>
   <li>Esta cotización es válida hasta el ${fFecha(sumaDias(S.q_fecha,S.q_validez))}, sujeta a disponibilidad del sitio, y no constituye una oferta vinculante. Superficies según plano de loteo; los planos son referenciales.</li>

@@ -68,7 +68,7 @@ const fh = iso => iso ? new Date(iso).toLocaleString('es-CL', { day: 'numeric', 
 export function leadCtx(db, l, full) {
   const pr = prioridad(db, l) || {};
   const open = (l.tareas || []).filter(x => !x.hecha).map(x => `- ${x.txt} (${x.fecha}${x.hora ? ' ' + x.hora : ''}${x.atrasos ? `, atrasada ${x.atrasos} d` : ''})`);
-  const qs = db.quotes.filter(q => q.lead_id === l.id).map(q => `- ${q.num}: sitio ${q.sitio_id}, UF ${q.precio_uf}, ${q.estado}${q.vistas?.length ? `, el cliente la abrió ${q.vistas.length} vez/veces` : ''}`);
+  const qs = db.quotes.filter(q => q.lead_id === l.id).map(q => `- ${q.num}: sitio ${q.sitio_id}, $${Math.round(q.precio_uf * (q.cond?.uf || 0)).toLocaleString('es-CL')} de pesos, ${q.estado}${q.vistas?.length ? `, el cliente la abrió ${q.vistas.length} vez/veces` : ''}`);
   const datos = [
     `Nombre del cliente (como lo escribió en el formulario): ${l.nombre || '—'} · trátalo como: ${primerNombre(l.nombre) || 'pregúntale su nombre'}`,
     `Contacto: teléfono ${l.telefono || 'FALTA'} · email ${l.email || 'FALTA'}${l.rut ? ' · RUT ' + l.rut : ''}${l.comuna ? ' · comuna ' + l.comuna : ''}`,
@@ -95,11 +95,11 @@ function proyectoCtx(db) {
   const P = db.config.pago || {};
   const clp = uf => '$' + Math.round(uf * (P.uf || 0)).toLocaleString('es-CL');
   const disp = (db.config.sitios || []).filter(x => x.estado === 'disponible');
-  const s = (db.config.sitios || []).filter(x => x.estado !== 'bloqueado').map(x => `${x.id} (${x.sector}, ${x.m2} m², UF ${x.uf} ≈ ${clp(x.uf)}, ${x.estado})`).join('; ');
+  const s = (db.config.sitios || []).filter(x => x.estado !== 'bloqueado').map(x => `${x.id} (${x.sector}, ${x.m2} m², ${clp(x.uf)} de pesos, ${x.estado})`).join('; ');
   const r = Math.pow(1 + (P.tasaDir || 0) / 100, 1 / 12) - 1, n = P.cuotasDir || 0;
   const cuotaDe = uf => { const k = uf * (1 - (P.pieDir || 0) / 100); return !n ? 0 : r ? k * r / (1 - Math.pow(1 + r, -n)) : k / n; };
   const min = disp.reduce((m, x) => (!m || x.uf < m.uf ? x : m), null);
-  return `Datos actuales del CRM:\nUF del día: $${(P.uf || 0).toLocaleString('es-CL')} (fecha ${P.uf_fecha || 'sin fecha'}${P.uf_fuente ? ', ' + P.uf_fuente : ''}). Úsala para dar el valor en pesos de cada precio en UF.\nSitios disponibles: ${disp.length}${min ? ` · la más económica: sitio ${min.id}, UF ${min.uf} ≈ ${clp(min.uf)}, pie ${P.pieDir}% + ${n} cuotas de UF ${cuotaDe(min.uf).toFixed(2)} (≈ ${clp(cuotaDe(min.uf))} al mes)` : ''}.\nInventario: ${s}\nCondiciones de pago${P.borrador ? ' (BORRADOR: lo marcado aquí está por confirmar con la gerencia)' : ''}: reserva UF ${P.reserva} (≈ ${clp(P.reserva)}), descuento contado ${P.dcto ? P.dcto + '%' : 'por definir'}, pie + crédito hipotecario con pie ${P.pieHip}% (lo aprueba el banco), crédito directo con pie ${P.pieDir}% y ${n} cuotas mensuales en UF al ${P.tasaDir}% anual. Validez cotización ${P.validez} días.\nFecha de hoy: ${today()}.`;
+  return `Datos actuales del CRM:\nPrecios oficiales en pesos chilenos.\nSitios disponibles: ${disp.length}${min ? ` · el más económico: sitio ${min.id}, ${clp(min.uf)}, pie ${P.pieDir}% (${clp(min.uf * (P.pieDir || 0) / 100)}) + ${n} cuotas referenciales de ${clp(cuotaDe(min.uf))} al mes` : ''}.\nInventario: ${s}\nCondiciones de pago${P.borrador ? ' (BORRADOR: lo marcado aquí está por confirmar con la gerencia)' : ''}: reserva ${clp(P.reserva)}, descuento contado ${P.dcto ? P.dcto + '%' : 'por definir'}, pie + crédito hipotecario con pie ${P.pieHip}% (lo aprueba el banco), crédito directo con pie ${P.pieDir}% y ${n} cuotas mensuales al ${P.tasaDir}% anual (el reajuste se define en la promesa). Validez cotización ${P.validez} días.\nFecha de hoy: ${today()}.`;
 }
 
 // ---------- Claude ----------
