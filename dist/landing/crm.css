@@ -312,3 +312,25 @@ dialog .cotz{margin-bottom:12px}dialog .cz-step{border:1px solid var(--line)}dia
 .lth{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--txt2)}.lth b{font:400 19px Lato,sans-serif;color:var(--c8)}.lth .qe{margin-left:auto}
 .ltp{font:300 27px/1.2 Lato,sans-serif;color:var(--c8);margin:6px 0 12px}.ltp small{font-size:13px;color:var(--mut);margin-left:10px}
 @media (max-width:900px){.ltop,.ltg{grid-template-columns:minmax(0,1fr)}.ltmap{position:static}}
+
+/* mensajes directos: lista a la izquierda, conversación a la derecha (en el celular, una a la vez) */
+.dm{display:grid;grid-template-columns:minmax(270px,360px) minmax(0,1fr);background:#fff;height:calc(100vh - 150px);min-height:420px}
+.dml{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}.dmf{padding:12px;border-bottom:1px solid var(--line)}.dmlist{overflow-y:auto;flex:1}.dml .empty,.dmh>.empty{padding:18px}
+.dmi{display:flex;gap:10px;padding:12px;border-bottom:1px solid #f0ede5;text-decoration:none;color:var(--c6);align-items:flex-start}.dmi:hover{background:#f7f6f1}.dmi.on{background:#eef3f7}
+.dmi .av{color:#fff;background:var(--c4);font-size:12px;flex:none}.dmi div{flex:1;min-width:0}.dmi div>b{font-weight:500;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dmi.pend div>b{font-weight:700}
+.dmi p{margin:0;font-size:13px;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dmi small{font-size:12px;color:#646c68}.dmi small .red{font-weight:600}.dmi time{font-size:12px;color:#646c68;white-space:nowrap}
+.dmh{display:flex;flex-direction:column;min-width:0;min-height:0}.dmt{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}.dmt div{flex:1;min-width:0}.dmt b{display:block;overflow:hidden;text-overflow:ellipsis}.dmt small{color:#646c68}
+.dmback{display:none;font-size:22px;line-height:1;text-decoration:none;padding:10px 12px 10px 0}
+.dmc{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px;background:#f7f6f1;font-size:13px}.dmc span{flex:1 1 200px}
+.dmlog{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:6px}.dmd{align-self:center;font-size:12px;color:#646c68;margin:10px 0 4px}
+.dmm{align-self:flex-start;max-width:min(78%,520px);background:#f1efe8;padding:9px 12px;border-radius:12px 12px 12px 3px;overflow-wrap:anywhere}.dmm.mio{align-self:flex-end;background:#dfeaf4;border-radius:12px 12px 3px 12px}
+.dmm small{display:block;font-size:11px;color:#5d6561;margin-top:3px}.dmm img{display:block;max-width:220px;max-height:260px;margin-top:4px;border-radius:6px}
+.dmform{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-top:1px solid var(--line);align-items:flex-end}.dmform textarea{flex:1;min-width:0;resize:vertical}.dmform small{flex-basis:100%;color:#646c68}.dmform small:empty{display:none}
+.dmcer{margin:0;padding:14px 16px;border-top:1px solid var(--line);font-size:13px;color:var(--txt2)}.dmav{background:#fdf0d9;color:#7a5010;font-size:13px;padding:10px 12px;margin:0 0 10px}
+@media (max-width:860px){.dm{grid-template-columns:minmax(0,1fr);height:calc(100dvh - 130px)}.dm.abierta .dml,.dm:not(.abierta) .dmh{display:none}.dml{border:0}.dmback{display:block}}
+.dmauto{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;background:#fff;padding:8px 12px;margin:0 0 10px;font-size:13px}.dmauto span{flex:1}
+.dmsw{display:flex;align-items:center;gap:10px;margin:12px 0}.dmprueba{background:#f7f6f1;padding:12px;margin:0 0 16px}.dmprueba .row{justify-content:space-between;align-items:center}.dmprueba .dmm{max-width:100%;margin-top:10px}
+.dmbt{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.dmbt span{border:1px solid var(--c4);border-radius:14px;padding:4px 10px;font-size:12px}
+.dmtx{border-bottom:1px solid var(--line)}.dmtx summary{display:flex;justify-content:space-between;gap:10px;padding:12px 0;cursor:pointer}.dmtx summary b,.dmtx summary small{display:block}.dmtx summary small{color:#646c68}.dmtx textarea{width:100%}.dmtx[open]{padding-bottom:12px}
+.dmtx .chkl,.dmprueba .chkl{margin:0 0 10px}
+.dmq{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.dmq span{font-size:12px;color:#646c68}@media (max-width:860px){.dmq{flex-wrap:nowrap;overflow-x:auto}.dmq .btn{flex:none}}

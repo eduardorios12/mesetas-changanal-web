@@ -62,7 +62,7 @@ export async function backup() {
 // ---------- estructura inicial: sitios, pago y plantillas vienen de _proyecto.js ----------
 const LLAMA_D0 = 'Día 0: después del WhatsApp de nutrición, llamar para presentarte (sin pedir visita)';
 const PB_AUTOS = [
-  { id: 'pb_d0', nombre: 'Manual · Lead nuevo: nutrición día 0 y día 1, visita recién el día 4', activa: true, trigger: 'lead_nuevo', filtro: { canal: ['web', 'meta', 'instagram', 'portal', 'whatsapp', 'referido', 'email', 'evento', 'otro'] }, detener: true,
+  { id: 'pb_d0', nombre: 'Manual · Lead nuevo: nutrición día 0 y día 1, visita recién el día 4', activa: true, trigger: 'lead_nuevo', filtro: { canal: ['web', 'meta', 'instagram', 'messenger', 'portal', 'whatsapp', 'referido', 'email', 'evento', 'otro'] }, detener: true,
     pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'pb_hola' }, { espera: 0, accion: 'tarea', tipo: 'llamar', txt: LLAMA_D0 },
       { espera: 1, accion: 'whatsapp', plantilla: 'pb_dia1' }, { espera: 1, accion: 'tarea', tipo: 'llamar', txt: 'Día 1: segundo intento de llamada' },
       { espera: 4, accion: 'whatsapp', plantilla: 'pb_dia4' }, { espera: 4, accion: 'tarea', tipo: 'llamar', txt: 'Día 4: último intento de llamada' }] },
@@ -105,7 +105,7 @@ const PB_REEMPLAZA = ['a_nuevo', 'a_inactivo', 'a_visita', 'a_visito'];
 const AUTOS = [
   { id: 'a_asignar', nombre: 'Lead nuevo: asignar vendedor por turno', activa: true, trigger: 'lead_nuevo', filtro: {}, detener: false,
     pasos: [{ espera: 0, accion: 'asignar' }] },
-  { id: 'a_nuevo', nombre: 'Lead digital: brochure por WhatsApp y correo', activa: true, trigger: 'lead_nuevo', filtro: { canal: ['web', 'meta', 'instagram', 'portal', 'referido', 'email', 'evento', 'otro'] }, detener: false,
+  { id: 'a_nuevo', nombre: 'Lead digital: brochure por WhatsApp y correo', activa: true, trigger: 'lead_nuevo', filtro: { canal: ['web', 'meta', 'instagram', 'messenger', 'portal', 'referido', 'email', 'evento', 'otro'] }, detener: false,
     pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'wa_bienvenida' }, { espera: 0, accion: 'email', plantilla: 'em_bienvenida' }] },
   { id: 'a_inactivo', nombre: 'Sin respuesta en 3 días: seguimiento', activa: true, trigger: 'inactividad', dias: 3, etapas: ['nuevo', 'contactado'], filtro: {},
     pasos: [{ espera: 0, accion: 'whatsapp', plantilla: 'wa_seguimiento' }] },
@@ -247,6 +247,11 @@ function upgrade(d) {
     const alPresentarse = new RegExp(`\\b(soy|saluda|habla)\\s+${de}\\b[^,.\\n]*?(?=\\s+de\\b|[,.\\n]|$)`, 'gi');
     (d.leads || []).forEach(l => (l.tareas || []).forEach(t => { if (!t.hecha && t.tipo === 'whatsapp' && t.mensaje) t.mensaje = t.mensaje.replace(alPresentarse, `$1 ${a}`); }));
     c.playbook_v = 9;
+  }
+  // Canal Messenger (pestaña Mensajes): las reglas guardadas que ya incluían Instagram lo suman una sola vez.
+  if (!c.canal_messenger) {
+    c.automatizaciones.forEach(r => { const f = r.filtro?.canal; if (f?.includes('instagram') && !f.includes('messenger')) f.push('messenger'); });
+    c.canal_messenger = 1;
   }
   c.campanas = c.campanas || [];
   c.asignacion = c.asignacion || { roles: ['vendedor'], ultimo: '' };

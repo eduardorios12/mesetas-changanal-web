@@ -67,3 +67,26 @@ Los UTM (`utm_source`, `utm_campaign`, `utm_content`…), `gclid` y `fbclid` se 
 - Cuándo visitar: este fin de semana 10 · próxima semana 8 · este mes 5 · videollamada 3
 
 Caliente ≥ 70 · Tibio 45–69 · Frío < 45. Se ajusta en `api/_lib.js` (`PTS`).
+
+## Mensajes de Instagram y Messenger (pestaña «Mensajes»)
+Muestra los mensajes directos de las cuentas de Changanal conectadas en Zernio, permite responderlos y unir cada conversación con la ficha del cliente (`api/_mensajes.js`, API v2 de Zernio).
+
+1. zernio.com/dashboard/api-keys › **Create API key** (la clave se muestra una sola vez; empieza con `sk_`).
+2. Vercel › proyecto `changanal` › Settings › Environment Variables: `ZERNIO_API_KEY` = la clave, solo en Production. Volver a publicar.
+
+- La cuenta de Zernio también tiene redes de otros proyectos. El CRM solo lee y responde en las cuentas de `PROYECTO.mensajeria.cuentas` (`api/_proyecto.js`). Si una cuenta se desconecta y se vuelve a crear en Zernio, hay que actualizar ahí su id.
+- Las conversaciones se leen en vivo y no se copian a la base. En la base quedan el vínculo con el cliente (`lead.dm`), las marcadas como atendidas (`db.dm_ok`) y, en el historial de la ficha, las respuestas enviadas desde el CRM.
+- «Por responder»: conversaciones de los últimos 30 días donde el cliente escribió último, o donde solo contestó un saludo automático. Las de los últimos 4 días también salen en la campana.
+- Botones «Agregar»: lista de precios, formas de pago, brochure, ubicación y pedir WhatsApp. Ponen el texto en la respuesta, con los sitios y precios vigentes de «Lotes y precios», y se edita antes de enviar.
+- Meta deja responder hasta 7 días después del último mensaje del cliente (pasadas 24 h, solo si escribe una persona). Después, el CRM bloquea la respuesta.
+- Quien ve todo el equipo ve todas las conversaciones; un vendedor, solo las de sus clientes. Marketing puede leer, no responder.
+
+### Respuestas automáticas
+`api/_respuestas.js`. Se revisan, editan, prueban y encienden en Mensajes › **Respuestas automáticas** (permiso de automatizaciones). Parten apagadas.
+
+- Al encender, el CRM registra en Zernio un webhook `message.received` limitado a las cuentas del proyecto, apuntando a `/api/hook?a=dm` en el mismo dominio desde el que se encendió, y comprueba que llegue. La firma usa un secreto derivado de `CRM_SECRET` (si cambia esa variable, hay que apagar y encender). Al apagar, el webhook queda inactivo.
+- Responde por palabras clave, sin IA: bienvenida, cotizar, precios, formas de pago, ubicación, visita, agua y luz, construcción, información y WhatsApp. Cada respuesta cierra con la invitación a WhatsApp (`wa.me` al número de Configuración › Empresa).
+- Mientras están encendidas, cada mensaje recibido manda también un aviso push al responsable del cliente (o a quienes ven todo).
+- Calla si una persona escribió en las últimas 24 h, si el cliente ya pasó de «Contactado», ante cierres («gracias»), rechazos o reclamos, y si ya contestó ese tema en 24 h. Máximo 6 al día por conversación y una sola vez por mensaje.
+- Si el cliente escribe su teléfono o correo, crea su ficha (se puede desactivar). Si ya hay un cliente con ese dato, solo sugiere unirla.
+- El precio «desde» es el del sitio disponible más barato en «Lotes y precios». En la base quedan `config.dm_auto` (interruptor y textos cambiados) y `dm_bot` (qué se contestó, 60 días).
