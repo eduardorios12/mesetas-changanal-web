@@ -121,7 +121,9 @@ export async function hilo(red, conv, persona, propios) {
 export async function responder(red, conv, txt, idem, persona) {
   const v = ventana(await leer(red, conv, 100, persona));
   if (v.estado === 'cerrada') throw new Error('Pasaron más de 7 días desde su último mensaje: Meta ya no permite responder por aquí hasta que vuelva a escribir.');
-  await zernio('/messages', { method: 'POST', headers: { 'Idempotency-Key': idem }, body: { conversationId: conv, accountId: CUENTAS[red], message: txt, ...(v.estado === 'humano' ? { messageTag: 'HUMAN_AGENT' } : {}) } });
+  // Zernio exige los dos campos juntos. La llave cambia con la etiqueta: no se puede repetir con un cuerpo distinto.
+  const tarde = v.estado === 'humano';
+  await zernio('/messages', { method: 'POST', headers: { 'Idempotency-Key': idem + (tarde ? '-h' : '') }, body: { conversationId: conv, accountId: CUENTAS[red], message: txt, ...(tarde ? { messagingType: 'MESSAGE_TAG', messageTag: 'HUMAN_AGENT' } : {}) } });
 }
 
 // Para las respuestas automáticas: nunca llevan messageTag. Si Meta no acepta los botones, va solo el texto.
