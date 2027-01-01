@@ -23,6 +23,12 @@ export const PROYECTO = {
   dueno: 'Eduardo',                     // de quién vienen los consejos del asistente
   autor: { nombre: 'Eduardo Ríos', lema: 'Sistema de crecimiento inmobiliario', instagram: 'eduardo_rios_pro' },
   instagram: 'mesetaschanganal',
+  // Pestaña «Mensajes»: id en Zernio de cada cuenta de ESTE proyecto (las demás cuentas de Zernio se ignoran) y comienzo de los
+  // saludos automáticos configurados en Meta, si los hubiera, para no contarlos como una respuesta del equipo.
+  mensajeria: {
+    cuentas: { instagram: '6b37d53d8c50727f0223ff8d', facebook: '6b2abf7ea2e75a0dda71b4bf' },
+    respuestasAutomaticas: [],
+  },
   web: 'www.changanal.cl',
   plantillaWhatsApp: 'brochure_changanal', // plantilla aprobada en Meta para enviar el brochure (WHATSAPP_TEMPLATE la reemplaza)
   sala: 'Sala de ventas Mesetas Changanal, km 6 camino a Puerto Aldea, Tongoy',

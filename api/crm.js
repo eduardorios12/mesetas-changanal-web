@@ -10,6 +10,8 @@ import { contarPendientes } from './_entradas.js';
 import { reintentarPendientes } from './lead.js';
 import { correoCliente, firmaHtml, firmaTexto } from './_firma.js';
 import { llavePublica, guardarSub, borrarSub, misDispositivos, pushPrueba } from './_push.js';
+import { mensajeriaOn, listar as dmListar, hilo as dmHilo, responder as dmResponder, keyOk, redN, dmLead, dmVincular } from './_mensajes.js';
+import { TEMAS, conf as autoConf, limpiarMsgs, variables, decidir, conectar, desconectar } from './_respuestas.js';
 import { upsert as mktUpsert, borrar as mktBorrar, pull as mktPull, applyPull as mktApply, realtimeGA4, CONECTORES, TIPOS as MKT_TIPOS } from './_marketing.js';
 
 const LEAD_CAMPOS = ['visita_fecha', 'visita_hora', 'sitio', 'valor', 'motivo_perdida', 'nombre', 'telefono', 'email', 'rut', 'canal', 'campana', 'comuna', ...CAL];
@@ -25,6 +27,8 @@ async function commit(fn) {
   if (fx.length) { const logs = await runFx(fx); if (logs.length) await tx(db => { applyFxLog(db, logs); return true; }).catch(e => console.error('FXLOG', e.message)); }
   return out;
 }
+// Mensajes directos: el cliente vinculado a una conversación, y quién puede verla (quien ve todo, o el vendedor de ese cliente).
+const dmVe = (db, me, key) => { const l = dmLead(db, key); return can(me, 'ver_todo') || (!!l && canSee(me, l)); };
 const firstContact = (l, u) => { if (!l.primer_contacto) { l.primer_contacto = new Date().toISOString(); l.primer_contacto_por = u.id; } };
 
 export default async function handler(req, res) {
@@ -149,6 +153,7 @@ export default async function handler(req, res) {
         if (!nuevo && !canSee(me, lead)) throw new E(409, `Ese contacto ya existe y lo atiende ${userName(db, lead.responsable_id) || 'otro vendedor'}. Se le avisó.`);
         if (d.nota) { lead.notas.push({ t: new Date().toISOString(), txt: clean(d.nota, 2000), autor: me.nombre }); hist(lead, 'nota', d.nota, me.nombre); }
         if (['presencial', 'telefono', 'whatsapp'].includes(canal) && nuevo) { firstContact(lead, me); setEtapa(lead, canal === 'presencial' ? 'visito' : 'contactado', me.nombre); }
+        if (keyOk(d.dm?.key) && dmVe(db, me, d.dm.key)) dmVincular(db, lead, d.dm, me.nombre);
         if (nuevo) push(fire(db, lead, 'lead_nuevo'));
         if (nuevo && lead.etapa !== 'nuevo') push(fire(db, lead, 'etapa'));
         return { lead, nuevo };
@@ -267,6 +272,83 @@ export default async function handler(req, res) {
       if (r === 'off') return json(res, 200, { ok: false, error: 'La API de WhatsApp Business todavía no está configurada' });
       const out = await tx(db => { const x = db.leads.find(y => y.id === d.id); hist(x, 'whatsapp', 'Brochure enviado por WhatsApp (API)', me.nombre); x.historial.at(-1).bro = true; firstContact(x, me); return { lead: x }; });
       return json(res, 200, { ok: true, ...out });
+    }
+
+    // ---------- mensajes directos (Instagram y Messenger) ----------
+    if (a.startsWith('dm_')) {
+      if (!mensajeriaOn()) return json(res, 200, { ok: false, falta: true, error: 'Falta la clave de Zernio (ZERNIO_API_KEY)' });
+      const ext = async p => { try { return await p; } catch (e) { throw new E(502, e.message); } };
+      if (a === 'dm_list') {
+        const r = await ext(dmListar(db.dm_bot));
+        const conversaciones = r.conversaciones.filter(c => dmVe(db, me, c.key)).map(c => {
+          const l = dmLead(db, c.key), ok = db.dm_ok?.[c.key];
+          return { ...c, lead_id: l?.id || '', pendiente: !!c.pendiente && !(ok && ok >= c.t) };
+        });
+        return json(res, 200, { ok: true, conversaciones, avisos: r.avisos });
+      }
+      // Respuestas automáticas: ver y editar los textos, encender o apagar, y probar sin enviar nada.
+      if (a.startsWith('dm_auto')) {
+        if (!can(me, 'automatizaciones')) deny();
+        const host = clean(req.headers['x-forwarded-host'] || req.headers.host, 120), base = (/^localhost/.test(host) ? 'http://' : 'https://') + host;
+        const ver = x => { const c = autoConf(x); return { activo: c.activo, crear: c.crear, msgs: TEMAS.map(t => ({ id: t.id, n: t.n, cuando: t.cuando, original: t.txt, ...c.msgs[t.id] })) }; };
+        if (a === 'dm_auto') return json(res, 200, { ok: true, ...ver(db) });
+        if (a === 'dm_auto_probar') {
+          const c = { msgs: Object.fromEntries(Object.entries(limpiarMsgs(d.msgs)).map(([k, v]) => [k, { on: v.on, txt: v.txt || TEMAS.find(t => t.id === k).txt }])) };
+          return json(res, 200, { ok: true, ...decidir(clean(d.txt, 1000), c, variables(db, db.config.dm_auto?.base || base), { conocido: !d.primero }) });
+        }
+        if (a === 'dm_auto_guardar') {
+          const r = await tx(x => { const c = x.config.dm_auto = x.config.dm_auto || {}; c.msgs = limpiarMsgs(d.msgs, c.msgs); c.crear = d.crear !== false; return ver(x); });
+          return json(res, 200, { ok: true, ...r });
+        }
+        if (a === 'dm_auto_activar') {
+          const poner = (activo, id) => tx(x => { x.config.dm_auto = { ...x.config.dm_auto, activo, base, por: me.nombre, desde: new Date().toISOString() }; x.secretos = x.secretos || {}; if (id) x.secretos.dm_webhook = id; return ver(x); });
+          const wid = db.secretos?.dm_webhook;
+          if (!d.activo) { const r = await poner(false); await desconectar(wid); return json(res, 200, { ok: true, ...r }); }
+          const k = await ext(conectar(wid, base)), r = await poner(!k.error, k.id);
+          return json(res, 200, { ok: !k.error, error: k.error, ...r });
+        }
+        return json(res, 400, { ok: false });
+      }
+      if (!keyOk(d.key) || !dmVe(db, me, d.key)) deny();
+      const [red, pid] = d.key.split(':'), persona = can(me, 'ver_todo') ? '' : pid;
+      if (a === 'dm_hilo') {
+        const r = await ext(dmHilo(red, d.conv, persona, db.dm_bot?.[d.key]?.txt));
+        const { telefono, email } = r.escritos;
+        const s = !dmLead(db, d.key) && (telefono || email) ? db.leads.find(l => canSee(me, l) && ((telefono && l.telefono === telefono) || (email && l.email === email))) : null;
+        return json(res, 200, { ok: true, ...r, sugerido: s?.id || '' });
+      }
+      if (a === 'dm_ok') {
+        if (!can(me, 'editar')) deny();
+        await tx(db => { db.dm_ok = db.dm_ok || {}; db.dm_ok[d.key] = new Date().toISOString(); return true; });
+        return json(res, 200, { ok: true });
+      }
+      if (a === 'dm_vincular') {
+        const r = await tx(db => {
+          const l = db.leads.find(x => x.id === d.lead_id); if (!l || !canEdit(me, l)) deny();
+          if (d.quitar) { l.dm = (l.dm || []).filter(x => x.key !== d.key); hist(l, 'cambio', `Conversación de ${redN(red)} desvinculada`, me.nombre); }
+          else dmVincular(db, l, d, me.nombre);
+          return { lead: l };
+        });
+        return json(res, 200, { ok: true, ...r });
+      }
+      if (a === 'dm_enviar') {
+        const act = dmLead(db, d.key); if (!can(me, 'editar') || (act && !canEdit(me, act))) deny();
+        const txt = String(d.txt || '').trim();
+        if (!txt) throw new E(400, 'Escribe un mensaje');
+        if (txt.length > 1000) throw new E(400, 'El mensaje supera los 1.000 caracteres');
+        if (!/^[\w-]{16,64}$/.test(d.idem || '')) throw new E(400, 'Falta el identificador del envío');
+        await ext(dmResponder(red, d.conv, txt, d.idem, persona));
+        // El mensaje ya salió: si falla la anotación en la ficha no se informa como error, para que nadie lo mande dos veces.
+        const r = act ? await commit((db, push) => {
+          const l = dmLead(db, d.key); if (!l) return {}; fixLead(l);
+          hist(l, 'actividad', `${redN(red)}: ${clean(txt, 400)}`, me.nombre); l.historial.at(-1).act = 'otro';
+          firstContact(l, me); if (l.etapa === 'nuevo') { setEtapa(l, 'contactado', me.nombre); push(fire(db, l, 'etapa')); }
+          l.actualizado = new Date().toISOString();
+          return { lead: l };
+        }).catch(e => { console.error('DM_FICHA', e.message); return {}; }) : {};
+        return json(res, 200, { ok: true, ...r });
+      }
+      return json(res, 400, { ok: false });
     }
 
     // ---------- cotizaciones ----------

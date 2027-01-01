@@ -5,7 +5,7 @@
 // En iPhone el push solo funciona con el CRM agregado a la pantalla de inicio (iOS 16.4 o más nuevo).
 import webpush from 'web-push';
 import crypto from 'node:crypto';
-import { load, tx, canSee } from './_db.js';
+import { load, tx, can, canSee } from './_db.js';
 import { CANALES, clean } from './_lib.js';
 import { PROYECTO } from './_proyecto.js';
 
@@ -102,4 +102,18 @@ export async function pushSenal(lead, title, body) {
     const r = await enviar(db, subs, { title, body, url: '/crm#' + lead.id, tag: 'senal-' + lead.id });
     return r.enviados + ' enviados';
   } catch (e) { console.error('PUSH_SENAL', e.message); return 'error'; }
+}
+
+// Mensaje nuevo de Instagram o Messenger: al responsable del cliente; si no tiene ficha o responsable, a quienes ven todo. Nunca lanza error.
+export async function pushMensaje(lead, { nombre, red, txt, key }) {
+  try {
+    const db = await load();
+    const users = new Map(db.users.filter(u => u.activo !== false).map(u => [u.id, u]));
+    const quien = u => lead?.responsable_id ? u.id === lead.responsable_id : can(u, 'ver_todo');
+    const subs = (db.push || []).filter(p => users.has(p.user_id) && quien(users.get(p.user_id)));
+    if (!subs.length) return 'sin dispositivos';
+    const cuerpo = /^\[attachment\]$/i.test(String(txt).trim()) ? 'Envió una foto, video o archivo' : String(txt || '').replace(/\s+/g, ' ').slice(0, 120);
+    const r = await enviar(db, subs, { title: `${nombre || 'Alguien'} escribió por ${red}`, body: cuerpo, url: '/crm#/mensajes/' + encodeURIComponent(key), tag: 'dm-' + key });
+    return r.enviados + ' enviados';
+  } catch (e) { console.error('PUSH_DM', e.message); return 'error'; }
 }
